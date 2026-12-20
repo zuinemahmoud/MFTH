@@ -8,7 +8,7 @@ class MFTHConsole:
         self.width = max(40, min(shutil.get_terminal_size((80, 24)).columns, 100))
 
     def paint(self, code, value):
-        return f"\\033[{code}m{value}\\033[0m" if self.color else value
+        return f"\033[{code}m{value}\033[0m" if self.color else value
 
     def banner(self):
         line = "═" * self.width
@@ -19,7 +19,7 @@ class MFTHConsole:
         print("MFTH Audio Engine — FLAC 24-bit / 48 kHz / stereo", flush=True)
 
     def track(self, index, total, name):
-        print(self.paint("1;36", f"\\n[{index}/{total}] {name}"), flush=True)
+        print(self.paint("1;36", f"\n[{index}/{total}] {name}"), flush=True)
 
     def failure(self, name, reason):
         print(self.paint("1;31", f"ÉCHEC — {name} : {reason}"), flush=True)
