@@ -65,3 +65,13 @@ Avant de valider une version :
 - Vérifier les lots avec succès, doublons et échecs mélangés.
 - Vérifier que les anciens masters ne sont jamais écrasés.
 - Vérifier la compilation, --help, --check et --no-color.
+
+
+## Tests de robustesse des mesures et de l'interface
+- Contrôle FFmpeg sur un audio illisible.
+- Loudness : retour FFmpeg en erreur, champs absents, NaN et valeurs infinies.
+- COMPARISON : aucun changement des masters, identifiants ou registres.
+- COMPARISON : création du rapport uniquement dans REPORTS.
+- Affichage rouge des erreurs et respect de NO_COLOR.
+- Compilation Python, --help et --no-color.
+- Chaîne DSP strictement inchangée.

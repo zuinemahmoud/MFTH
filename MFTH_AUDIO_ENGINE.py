@@ -136,7 +136,12 @@ def probe(path):
     s=streams[0]; bits=int(s.get('bits_per_raw_sample') or s.get('bits_per_sample') or 0)
     return {'codec':s.get('codec_name'),'sample_rate':int(s.get('sample_rate') or 0),'channels':int(s.get('channels') or 0),'bits':bits,'duration':float((d.get('format') or {}).get('duration') or 0)}
 
-def integrity(path): return run(['ffmpeg','-v','error','-i',path,'-f','null','-'],True,False).returncode == 0
+def integrity(path):
+    result = run([
+        'ffmpeg', '-v', 'error', '-xerror', '-i', path,
+        '-map', '0:a:0', '-f', 'null', '-'
+    ], True, False)
+    return result.returncode == 0
 
 def cover_for(title, album):
     imgs=sorted((p for p in COVERS.iterdir() if p.is_file() and p.suffix.lower() in IMAGE_EXTS), key=natural) if COVERS.exists() else []
@@ -149,12 +154,34 @@ def cover_for(title, album):
     return logos[0] if len(logos)==1 else None
 
 def loudness(path):
-    p=run(['ffmpeg','-hide_banner','-nostats','-i',path,'-af',f'loudnorm=I={TARGET_LUFS}:TP={TARGET_TP}:LRA=11:print_format=json','-f','null','-'],True,False)
-    found=re.findall(r'\{\s*"input_i".*?\}',p.stderr or '',re.S)
-    if not found: raise RuntimeError('Mesure LUFS impossible.')
-    d=json.loads(found[-1])
-    return {'integrated_lufs':float(d['input_i']),'true_peak_dbtp':float(d['input_tp']),'lra':float(d['input_lra'])}
+    p = run([
+        'ffmpeg', '-hide_banner', '-nostats', '-i', path,
+        '-af', f'loudnorm=I={TARGET_LUFS}:TP={TARGET_TP}:LRA=11:print_format=json',
+        '-f', 'null', '-'
+    ], True, False)
 
+    if p.returncode != 0:
+        raise RuntimeError("Échec FFmpeg pendant la mesure du loudness.")
+
+    found = re.findall(r'\{\s*"input_i".*?\}', p.stderr or '', re.S)
+    if not found:
+        raise RuntimeError("Mesure LUFS impossible : données absentes.")
+
+    try:
+        data = json.loads(found[-1])
+    except (ValueError, TypeError) as exc:
+        raise RuntimeError("Mesure LUFS invalide : JSON illisible.") from exc
+
+    values = {
+        'integrated_lufs': _metric_number(data.get('input_i')),
+        'true_peak_dbtp': _metric_number(data.get('input_tp')),
+        'lra': _metric_number(data.get('input_lra'))
+    }
+
+    if any(value is None for value in values.values()):
+        raise RuntimeError("Mesure LUFS invalide : valeur absente ou non finie.")
+
+    return values
 
 def _metric_number(value):
     try:
@@ -622,13 +649,14 @@ def main():
     ap.add_argument('--no-color',action='store_true',help='Désactiver les couleurs du terminal')
     ap.add_argument('--non-interactive',action='store_true',help='Exécution sans interaction utilisateur')
     ap.add_argument('--compare',nargs=2,metavar=('FICHIER_A','FICHIER_B'),help='Comparer deux masters en lecture seule')
-    args=ap.parse_args(); ui=MFTHConsole(disabled=args.no_color); mkdirs()
+    args=ap.parse_args(); ui=MFTHConsole(disabled=args.no_color)
     ui.banner()
     if args.compare:
         require_compare_tools()
         result=compare_masters(*args.compare)
         print_comparison(result)
         return
+    mkdirs()
     if args.check:
         require_tools()
         say('MFTH Audio Engine : dépendances, clé et dossiers vérifiés.')
@@ -657,4 +685,7 @@ def main():
 
 if __name__=='__main__':
     try: main()
-    except Exception as exc: say(f'ARRÊT DE SÉCURITÉ : {exc}'); sys.exit(1)
+    except Exception as exc:
+        console = MFTHConsole()
+        print(console.paint(console.RED, f'ARRÊT DE SÉCURITÉ : {exc}'), flush=True)
+        sys.exit(1)

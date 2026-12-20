@@ -361,3 +361,12 @@ Une version est publiable uniquement après :
 8. tests CLI et tests de non-régression ;
 9. mise à jour du plan de test et du présent cahier.
 Aucun morceau réel ne doit être retraité pour tester une fonction de comparaison.
+
+
+## 33. Fiabilité des mesures et comparaison en lecture seule
+- Le décodage FFmpeg sélectionne le premier flux audio et échoue sur toute erreur.
+- Le loudness exige un retour FFmpeg réussi et des valeurs numériques finies.
+- Toute mesure absente ou invalide provoque un échec explicite.
+- COMPARISON ne crée aucun dossier de mastering, identifiant ou registre.
+- COMPARISON écrit uniquement son rapport dans REPORTS et préserve les audios.
+- Les erreurs sont affichées en rouge lorsque les couleurs sont disponibles.

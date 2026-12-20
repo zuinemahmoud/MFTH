@@ -86,7 +86,7 @@ class MFTHConsole:
 
     def failure(self, name, reason):
         print(self.paint(self.RED, f"\n  ✗ ÉCHEC — {name}"), flush=True)
-        print("      Motif : " + str(reason), flush=True)
+        print("      Motif : " + self.paint(self.RED, str(reason)), flush=True)
 
     def summary(self, total, success, failures):
         print()
