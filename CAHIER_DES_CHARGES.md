@@ -273,3 +273,91 @@ Dépôt zuinemahmoud/MFTH ; branche main ; fichier CAHIER_DES_CHARGES.md.
 - Mettre à jour le cahier des charges au fil des décisions, pas seulement en fin de session.
 
 ---
+
+
+24. Critères d'acceptation détaillés
+Une fonction n'est considérée comme terminée que si son test correspondant réussit.
+- Les valeurs affichées proviennent du fichier effectivement analysé.
+- Toute mesure impossible ou non implémentée porte explicitement la mention « non mesuré ».
+- Les comparaisons utilisent la même méthode et les mêmes paramètres pour A et B.
+- Les fichiers comparés sont identifiés par leur chemin et leur SHA-256.
+- Une comparaison ne crée aucun identifiant MFTH et ne touche jamais aux registres de mastering.
+- Les erreurs de lecture, de décodage ou de mesure sont conservées dans le rapport.
+- Un rapport JSON doit être lisible, complet et cohérent avec le résumé terminal.
+
+25. Analyse approfondie et comparaison
+Le mode COMPARAISON doit présenter, lorsqu'ils sont mesurables :
+- LUFS intégré, True Peak et LRA.
+- RMS en dBFS, crête échantillon et facteur de crête.
+- Nombre d'échantillons écrêtés selon la méthode annoncée.
+- Corrélation stéréo et rapport de largeur Mid/Side.
+- RMS des bandes graves (20–250 Hz), médiums (250–4000 Hz) et aigus (4000–20000 Hz).
+- Codec, fréquence, profondeur, canaux et durée.
+La largeur Mid/Side est un indicateur interne et ne doit pas être présentée comme une norme universelle.
+Les niveaux RMS des bandes décrivent une répartition énergétique, pas une appréciation artistique.
+Les mesures absentes restent « non mesuré ». Une comparaison ne doit jamais transformer une estimation en valeur mesurée.
+
+26. Architecture en étapes indépendantes
+Architecture fonctionnelle cible :
+1. MASTERING : préparation audio et création du master de travail.
+2. CLEANUP : contrôles techniques, métadonnées, intégrité et corrections autorisées.
+3. IDENTITÉ FINALE : identifiant unique, watermark vérifié, tags MFTH et empreinte.
+L'identité finale ne doit être appliquée qu'après validation du nettoyage.
+Ces étapes doivent rester indépendantes et relançables sans retraiter inutilement les étapes déjà validées.
+La migration depuis l'organisation actuellement utilisée doit préserver tous les originaux, masters, identifiants et rapports existants.
+Aucune migration destructive ou suppression automatique n'est autorisée.
+
+27. Métadonnées et pochettes — règles finales
+- Chaque champ source doit être classé : conservé, remplacé ou écarté.
+- Toute décision doit comporter une raison dans le rapport.
+- Les crédits, droits et informations de provenance significatifs sont protégés.
+- Les tags finaux sont relus après écriture et comparés à la liste attendue.
+- Une pochette n'est associée automatiquement que si la correspondance est exacte et non ambiguë.
+- Le logo MFTH n'est utilisé en secours que si un seul fichier de marque approprié est identifié.
+- L'image originale ne doit jamais être modifiée.
+- Le rapport précise le nom de la pochette, la règle de correspondance et le résultat de l'intégration.
+
+28. Empreintes et AcoustID
+- Chromaprint est calculé localement avec fpcalc.
+- L'empreinte locale n'est jamais appelée « identification AcoustID confirmée ».
+- Les données préparées pour une soumission sont conservées dans ACOUSTID_OUTBOX.
+- Une soumission en ligne nécessite les paramètres et autorisations nécessaires.
+- Le statut doit distinguer : empreinte locale créée, prête à soumettre, soumise, identifiée ou échec.
+- Une soumission ne doit jamais être répétée sans contrôle anti-doublon.
+
+29. Évaluations techniques
+Les niveaux Débutant, Intermédiaire, Medium, Professionnel et Ultra doivent reposer sur une grille publiée et des critères mesurables.
+L'évaluation de la source et celle du master restent séparées.
+Aucun niveau ne peut être attribué uniquement à partir du volume sonore.
+La conformité du format, l'intégrité, les crêtes, la dynamique, le bruit, la stéréo et les défauts mesurables doivent être considérés.
+L'appréciation artistique reste distincte et ne doit pas être automatisée comme une vérité objective.
+
+30. Fiabilité des traitements par lots
+- Un fichier en échec ne doit pas bloquer silencieusement les autres.
+- Le bilan final distingue fichiers examinés, validés, ignorés comme doublons et échoués.
+- Le code de sortie doit refléter les échecs.
+- Chaque opération doit être relançable sans écraser un master existant.
+- Les identifiants attribués ne sont jamais réutilisés, même après un échec.
+- Les fichiers temporaires doivent être nettoyés après confirmation de leur inutilité.
+- Une interruption ne doit jamais créer un statut SUCCESS fictif.
+
+31. Performance et compatibilité Android
+- Privilégier les outils locaux et les traitements natifs FFmpeg.
+- Éviter les dépendances Python lourdes.
+- Signaler clairement les analyses approfondies qui nécessitent plusieurs lectures audio.
+- Ne jamais sacrifier l'intégrité ou la fiabilité pour afficher une progression plus rapide.
+- La progression reflète les opérations réellement exécutées.
+- Les modes sans couleur et les terminaux étroits restent pris en charge.
+
+32. Livraison et validation d'une version
+Une version est publiable uniquement après :
+1. récupération de la version de référence GitHub ;
+2. modification contrôlée et vérification des ancres ;
+3. publication sur la branche main ;
+4. récupération du contenu publié ;
+5. synchronisation des copies du téléphone ;
+6. comparaison SHA-256 des copies ;
+7. compilation Python ;
+8. tests CLI et tests de non-régression ;
+9. mise à jour du plan de test et du présent cahier.
+Aucun morceau réel ne doit être retraité pour tester une fonction de comparaison.
