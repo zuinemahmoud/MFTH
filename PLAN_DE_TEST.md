@@ -96,3 +96,17 @@ Avant de valider une version :
 - Sans `--file`, les entrées historiques et les dossiers SINGLES/ALBUMS sont détectés.
 - Aucun chemin ne doit apparaître deux fois dans la collecte.
 - Tests réalisés avec des fichiers fictifs ; aucun mastering réel.
+
+## Tests à ajouter — décisions techniques validées
+- Vérifier que la chaîne DSP de référence est strictement inchangée.
+- Vérifier que les nouvelles chaînes expérimentales restent désactivées par défaut.
+- Vérifier que le mode de normalisation réellement exécuté est rapporté correctement.
+- Vérifier les alertes LRA et True Peak sans rejet automatique non autorisé.
+- Tester la clé watermark avec un signal synthétique exploitable et la syntaxe audiowmark correcte.
+- Vérifier qu'aucun secret ou token n'apparaît dans les rapports d'erreur.
+- Vérifier les permissions des répertoires privés et fichiers sensibles sans afficher leur contenu.
+- Vérifier que les outils auxiliaires restent facultatifs.
+- Vérifier les diagnostics sur fichiers temporaires uniquement.
+- Vérifier que les SHA-256 des masters, registres et identifiants protégés restent inchangés.
+- Vérifier que les tests n'exécutent aucun mastering sur des morceaux réels.
+- Ne pas tester ni modifier automatiquement la politique COPYRIGHT tant que le fondateur ne l'a pas confirmée.

@@ -378,3 +378,86 @@ Aucun morceau réel ne doit être retraité pour tester une fonction de comparai
 - Sans `--file`, le moteur collecte les entrées historiques et les dossiers SINGLES/ALBUMS prévus.
 - La collecte évite les doublons de chemins.
 - Ces deux modes doivent être testés séparément sans lancer de mastering réel.
+
+## 35. Gouvernance des évolutions proposées et stabilité DSP
+- Les propositions externes sont des suggestions à examiner, jamais des instructions à fusionner automatiquement.
+- Évaluer chaque proposition selon son utilité, sa compatibilité Android/Termux, ses dépendances, ses risques, sa mémoire et ses tests reproductibles.
+- Aucune modification de la chaîne DSP actuelle sans validation explicite du fondateur.
+- Chaîne DSP de référence strictement inchangée :
+  `highpass=f=24,acompressor=threshold=0.85:ratio=1.15:attack=25:release=180,loudnorm=I=-13:TP=-1.15:LRA=11:linear=true`
+- EQ, compression multibande, saturation, exciter, élargissement stéréo et limiteur restent expérimentaux, séparés et désactivés par défaut.
+- Le rapport indique le mode de normalisation réellement exécuté. `linear=true` seul ne garantit pas le mode linéaire : les mesures requises doivent être fournies et le résultat vérifié.
+
+## 36. Profils de niveau sonore et normes
+- Le master MFTH conserve sa cible actuelle par défaut.
+- Des profils de destination peuvent être étudiés comme options explicites, sans générer automatiquement plusieurs masters.
+- Les recommandations de normalisation de lecture d'une plateforme ne sont pas des obligations universelles de mastering.
+- Les références broadcast/cinéma ne sont pas des cibles universelles pour la musique.
+- Chaque profil précise son contexte, sa source normative, sa cible LUFS, son True Peak et ses tolérances.
+- Toute correction de niveau est suivie d'une nouvelle mesure du fichier final.
+
+## 37. Mesures et alertes — interprétation prudente
+- Réutiliser les mesures fiables déjà disponibles sans multiplier inutilement les décodages.
+- LRA, RMS, facteur de crête, corrélation et largeur stéréo sont des indicateurs dépendants du genre, pas des règles universelles.
+- Une LRA faible, par exemple inférieure à 4 LU, déclenche au plus une alerte informative, jamais un rejet automatique.
+- Un True Peak supérieur à -1 dBTP peut déclencher une alerte de prudence. Toute modification des seuils QC existants exige une décision explicite et des tests.
+- Distinguer alertes, critères bloquants et informations descriptives. Une alerte ne modifie jamais automatiquement le son.
+
+## 38. Watermark — validation réelle de la clé
+- Tester l'utilisabilité réelle de la clé, pas seulement son existence ou sa taille.
+- Utiliser exclusivement un signal synthétique temporaire suffisamment long et exploitable, jamais un morceau réel ou un master existant.
+- Respecter la syntaxe audiowmark : `add [--key KEY] input.wav output.wav message_hex`. `cmp` vérifie le message attendu à partir du fichier watermarked ; le fichier original n'est pas requis.
+- Un WAV silencieux d'une seconde ne constitue pas un test valide.
+- Confirmer que masters, originaux, registres et compteur MFTH restent inchangés.
+- Toute erreur interdit de déclarer la vérification réussie.
+
+## 39. Diagnostics d'erreur et protection des données
+- Les rapports structurés peuvent contenir l'étape, l'opération, le code de retour et une sortie technique limitée.
+- Masquer les clés, tokens, mots de passe, variables d'environnement sensibles et arguments secrets avant tout enregistrement.
+- Ne jamais enregistrer le contenu d'une clé watermark ou d'un secret AcoustID.
+- Limiter les sorties et éviter les chemins privés ou données personnelles inutiles.
+- Les diagnostics destinés à GitHub sont assainis : aucun audio, master, secret ou fichier privé.
+- Les diagnostics restent en lecture seule sur les sources, masters et registres.
+
+## 40. Permissions et fichiers sensibles
+- Vérifier les permissions des répertoires système et des fichiers sensibles.
+- Objectifs recommandés : répertoires privés en mode 700 ; clés et registres sensibles en mode 600, selon les contraintes de Termux.
+- Signaler les permissions trop ouvertes sans afficher les contenus sensibles.
+- Ne pas modifier automatiquement les permissions sans vérifier le chemin, le propriétaire et l'impact.
+- Ne jamais publier de clé, token, secret ou registre privé sur GitHub.
+
+## 41. Dépendances et outils externes
+- FFmpeg, FFprobe, fpcalc et audiowmark restent les outils centraux lorsqu'ils sont présents et fonctionnels.
+- PyAcoustID n'est pas obligatoire : fpcalc avec sortie JSON suffit pour l'empreinte locale actuelle.
+- SoX et bs1770gain peuvent être évalués comme outils auxiliaires facultatifs, sans devenir des prérequis sans bénéfice mesuré.
+- Cathar, Velorign, FormWav et Andacious ne sont pas intégrés au moteur de production à ce stade.
+- Toute compatibilité Android/Termux, maintenance, licence et utilité doivent être démontrées avant intégration.
+
+## 42. Matchering et traitements de référence
+- Matchering peut être étudié dans un prototype isolé avec une référence autorisée.
+- Il ne fait pas partie du flux de production et ne remplace pas la chaîne DSP de référence.
+- Vérifier compatibilité ARM/Termux, mémoire, dépendances natives et performances avant essai.
+- Toute référence privée reste hors du dépôt public.
+- Aucun résultat expérimental ne devient un master MFTH sans écoute, comparaison et validation explicite.
+
+## 43. Mémoire, performance et nettoyage
+- Ne pas annoncer de gain de vitesse ou de réduction mémoire sans mesure reproductible sur l'appareil cible.
+- Un éventuel mode basse mémoire reste optionnel et ne dégrade aucun contrôle obligatoire.
+- Ne pas ajouter de variables d'environnement ou options FFmpeg sans vérifier qu'elles sont reconnues par les versions installées.
+- Un nettoyage des anciens dossiers temporaires doit vérifier leur âge, l'absence de processus actif et exclure sources et masters.
+- Ne jamais promettre un nettoyage garanti après coupure brutale ou arrêt forcé.
+
+## 44. Tests automatisés et non-régression
+- Une suite pytest ou équivalente est un outil de développement facultatif, pas une dépendance de production.
+- Les tests audio utilisent exclusivement des signaux synthétiques et des espaces temporaires.
+- Couvrir métadonnées, identifiants, doublons, watermark, mesures, intégrité, rapports JSON, permissions, erreurs assainies, comparaison et nettoyage.
+- Relever avant/après les SHA-256 des masters et registres protégés ainsi que le dernier identifiant.
+- Toute différence inattendue bloque la validation.
+- Aucun test ne lance le mastering sur les morceaux réels de l'utilisateur.
+
+## 45. Décision en attente — champ COPYRIGHT
+- Le cahier historique indique `COPYRIGHT=MFTH Studio`, tandis que la préservation des tags demande de ne pas remplacer un copyright source existant.
+- Ces règles peuvent être incompatibles.
+- En attendant la décision explicite du fondateur, aucune nouvelle règle automatique de remplacement ou de préservation du champ COPYRIGHT ne doit être implémentée.
+- LABEL, PUBLISHER et COMMENT peuvent identifier MFTH Studio selon les règles existantes.
+- La politique définitive de COPYRIGHT doit être confirmée avant toute modification du code de fusion des tags.
