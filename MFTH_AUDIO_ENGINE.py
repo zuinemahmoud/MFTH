@@ -1,0 +1,215 @@
+#!/usr/bin/env python3
+"""MFTH Audio Engine — single verified 24-bit/48 kHz FLAC master workflow."""
+from __future__ import annotations
+import argparse, fcntl, hashlib, json, os, re, shutil, subprocess, sys, tempfile
+from datetime import datetime, timezone
+from pathlib import Path
+
+HOME = Path.home()
+ROOT = Path('/storage/emulated/0/MFTH')
+SYSTEM = HOME / 'MFTH_SYSTEM'
+KEY = SYSTEM / 'MFTH_SECRET.key'
+COUNTER = SYSTEM / 'LAST_ID'
+REGISTRY = SYSTEM / 'REGISTRY.tsv'
+FAILED = SYSTEM / 'FAILED_REGISTRY.tsv'
+LOCK = SYSTEM / '.MFTH_AUDIO_ENGINE_LOCK'
+IN_SINGLE = ROOT / 'ENTREE' / 'SINGLES'
+IN_ALBUM = ROOT / 'ENTREE' / 'ALBUMS'
+COVERS = ROOT / 'COVERS'
+OUT = ROOT / 'SORTIE'
+MASTERS = OUT / 'MASTERS'
+FINGERPRINTS = OUT / 'ACOUSTID_OUTBOX'
+REPORTS = OUT / 'REPORTS'
+TEMP = OUT / 'TEMP'
+ARTIST = 'Mahmoud Zuine'
+ALBUM_ARTIST = 'MFTH Studio'
+SIGNATURE = 'MUSIC FROM THE HEART | Made in Morocco'
+AUDIO_EXTS = {'.wav','.flac','.mp3','.aiff','.aif','.m4a','.ogg'}
+IMAGE_EXTS = {'.jpg','.jpeg','.png','.webp'}
+TARGET_LUFS = -13.0
+TARGET_TP = -1.0
+TOLERANCE = 0.3
+
+def say(s): print(s, flush=True)
+def run(cmd, capture=False, check=True):
+    p = subprocess.run([str(x) for x in cmd], stdout=subprocess.PIPE if capture else subprocess.DEVNULL,
+                       stderr=subprocess.PIPE, text=True)
+    if check and p.returncode:
+        raise RuntimeError((p.stderr or 'Commande échouée')[-2500:])
+    return p
+
+def require_tools():
+    missing = [x for x in ('ffmpeg','ffprobe','fpcalc','audiowmark') if not shutil.which(x)]
+    if missing: raise RuntimeError('Outils manquants : ' + ', '.join(missing))
+    try: import mutagen  # noqa
+    except ImportError: raise RuntimeError('Module Python mutagen absent.')
+    if not KEY.is_file() or not os.access(KEY, os.R_OK) or KEY.stat().st_size == 0:
+        raise RuntimeError(f'Clé MFTH absente ou illisible : {KEY}. Aucune clé ne sera créée ou remplacée.')
+
+def mkdirs():
+    for p in (SYSTEM, IN_SINGLE, IN_ALBUM, COVERS, MASTERS, FINGERPRINTS, REPORTS, TEMP): p.mkdir(parents=True, exist_ok=True)
+
+def atomic_text(path, content):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, name = tempfile.mkstemp(prefix='.mfth_', dir=str(path.parent))
+    try:
+        with os.fdopen(fd, 'w', encoding='utf-8') as f:
+            f.write(content); f.flush(); os.fsync(f.fileno())
+        os.replace(name, path)
+    except Exception:
+        Path(name).unlink(missing_ok=True); raise
+
+def safe(s): return re.sub(r'[\\/:*?"<>|]+', '_', s).strip() or 'MFTH_TRACK'
+def natural(p): return [int(x) if x.isdigit() else x.lower() for x in re.split(r'(\d+)', p.name)]
+def append_row(path, values):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with (SYSTEM / '.MFTH_REGISTRY_LOCK').open('a+') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        try:
+            with path.open('a', encoding='utf-8') as f:
+                f.write('\t'.join(re.sub(r'[\t\r\n]+',' ',str(v)) for v in values)+'\n')
+                f.flush(); os.fsync(f.fileno())
+        finally: fcntl.flock(lock, fcntl.LOCK_UN)
+
+def next_id():
+    with (SYSTEM / '.MFTH_ID_LOCK').open('a+') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        try:
+            old = 0
+            if COUNTER.exists():
+                m = re.search(r'\d+', COUNTER.read_text(errors='ignore'))
+                if m: old = int(m.group())
+            for path in (REGISTRY, FAILED):
+                if path.exists():
+                    for m in re.finditer(r'MFTH-?(\d+)', path.read_text(errors='ignore')): old = max(old, int(m.group(1)))
+            new = old + 1
+            atomic_text(COUNTER, str(new))
+            return f'MFTH-{new:04d}'
+        finally: fcntl.flock(lock, fcntl.LOCK_UN)
+
+def probe(path):
+    p = run(['ffprobe','-v','error','-select_streams','a:0','-show_entries','stream=codec_name,sample_rate,channels,bits_per_sample,bits_per_raw_sample','-show_entries','format=duration','-of','json',path], True)
+    d=json.loads(p.stdout); streams=d.get('streams') or []
+    if not streams: raise RuntimeError('Aucun flux audio détecté.')
+    s=streams[0]; bits=int(s.get('bits_per_raw_sample') or s.get('bits_per_sample') or 0)
+    return {'codec':s.get('codec_name'),'sample_rate':int(s.get('sample_rate') or 0),'channels':int(s.get('channels') or 0),'bits':bits,'duration':float((d.get('format') or {}).get('duration') or 0)}
+
+def integrity(path): return run(['ffmpeg','-v','error','-i',path,'-f','null','-'],True,False).returncode == 0
+
+def cover_for(title, album):
+    imgs=sorted((p for p in COVERS.iterdir() if p.is_file() and p.suffix.lower() in IMAGE_EXTS), key=natural) if COVERS.exists() else []
+    norm=lambda s: re.sub(r'[^a-z0-9]+',' ',s.lower()).strip()
+    for name in (album,title):
+        hits=[p for p in imgs if norm(p.stem)==norm(name)]
+        if len(hits)==1: return hits[0]
+    # Safe fallback: choose an explicitly named MFTH/artist logo, never an arbitrary cover.
+    logos=[p for p in imgs if any(k in norm(p.stem).split() for k in ('mfth','logo','artist'))]
+    return logos[0] if len(logos)==1 else (imgs[0] if len(imgs)==1 else None)
+
+def loudness(path):
+    p=run(['ffmpeg','-hide_banner','-nostats','-i',path,'-af',f'loudnorm=I={TARGET_LUFS}:TP={TARGET_TP}:LRA=11:print_format=json','-f','null','-'],True,False)
+    found=re.findall(r'\{\s*"input_i".*?\}',p.stderr or '',re.S)
+    if not found: raise RuntimeError('Mesure LUFS impossible.')
+    d=json.loads(found[-1])
+    return {'integrated_lufs':float(d['input_i']),'true_peak_dbtp':float(d['input_tp']),'lra':float(d['input_lra'])}
+
+def watermark_message(mid): return hashlib.sha256(f'{mid}|{ARTIST}|{SIGNATURE}'.encode()).hexdigest()[:32]
+def add_and_verify_watermark(wav, flac, mid):
+    msg=watermark_message(mid); pre=wav.with_name('watermark_input.wav')
+    run(['ffmpeg','-y','-v','error','-i',wav,'-af',f'loudnorm=I={TARGET_LUFS}:TP=-1.15:LRA=11:linear=true,aresample=48000:resampler=soxr','-ar','48000','-ac','2','-c:a','pcm_s24le',pre])
+    run(['audiowmark','add','--key',KEY,pre,flac.with_suffix('.wm.wav'),msg])
+    wm=flac.with_suffix('.wm.wav')
+    run(['ffmpeg','-y','-v','error','-i',wm,'-ar','48000','-ac','2','-c:a','flac','-sample_fmt','s32','-bits_per_raw_sample','24','-compression_level','8',flac])
+    cmp_ok=run(['audiowmark','cmp','--key',KEY,flac,msg],True,False).returncode==0
+    get=run(['audiowmark','get','--key',KEY,flac],True,False)
+    txt=(get.stdout or '')+'\n'+(get.stderr or '')
+    get_ok=msg.lower() in txt.lower()
+    wm.unlink(missing_ok=True); pre.unlink(missing_ok=True)
+    if not (cmp_ok and get_ok): raise RuntimeError('Watermark MFTH non vérifié.')
+    return {'verified':True,'payload_sha256_prefix':msg}
+
+def tag_master(path,title,album,track,mid,cover):
+    from mutagen.flac import FLAC, Picture
+    audio=FLAC(path)
+    tags={'TITLE':title,'ARTIST':ARTIST,'ALBUMARTIST':ALBUM_ARTIST,'ALBUM':album,'PUBLISHER':'MFTH','GENRE':'Electronic','TRACKNUMBER':str(track),'COMMENT':SIGNATURE,'MFTH_ID':mid,'COPYRIGHT':'MFTH Studio'}
+    for k,v in tags.items(): audio[k]=v
+    audio.clear_pictures()
+    if cover:
+        pic=Picture(); pic.type=3; pic.mime={'.jpg':'image/jpeg','.jpeg':'image/jpeg','.png':'image/png','.webp':'image/webp'}[cover.suffix.lower()]; pic.desc='MFTH Artwork'; pic.data=cover.read_bytes(); audio.add_picture(pic)
+    audio.save(); check=FLAC(path)
+    if check.get('MFTH_ID') != [mid] or check.get('ARTIST') != [ARTIST]: raise RuntimeError('Vérification des métadonnées échouée.')
+    return {'verified':True,'cover_embedded':bool(cover)}
+
+def process(source, album='', track=1):
+    say(f'Analyse : {source.name}')
+    if not integrity(source): raise RuntimeError('Fichier source illisible ou décodage incomplet.')
+    original=probe(source); title=source.stem; album=album or title; mid=next_id(); token=f'{mid}_{safe(title)}'
+    work=Path(tempfile.mkdtemp(prefix='mfth_',dir=TEMP)); published=[]
+    try:
+        wav=work/'decoded.wav'; mastered=work/'mastered.wav'; out=work/(token+'.flac')
+        say('1/6 — Décodage audio 24-bit / 48 kHz')
+        run(['ffmpeg','-y','-v','error','-i',source,'-map','0:a:0','-vn','-ac','2','-ar','48000','-c:a','pcm_s24le',wav])
+        say('2/6 — Traitement et normalisation')
+        # Conservative mastering chain; no optional dependency can block the core path.
+        run(['ffmpeg','-y','-v','error','-i',wav,'-af','highpass=f=24, acompressor=threshold=0.85:ratio=1.15:attack=25:release=180, loudnorm=I=-13:TP=-1.15:LRA=11:linear=true,aresample=48000:resampler=soxr','-ar','48000','-ac','2','-c:a','pcm_s24le',mastered])
+        say('3/6 — Création du master FLAC et watermark')
+        wm=add_and_verify_watermark(mastered,out,mid)
+        say('4/6 — Métadonnées et pochette')
+        cover=cover_for(title,album); meta=tag_master(out,title,album,track,mid,cover)
+        info=probe(out)
+        if info['codec']!='flac' or info['sample_rate']!=48000 or info['bits']!=24: raise RuntimeError(f'Master invalide : {info}')
+        if not integrity(out): raise RuntimeError('Contrôle de décodage du master échoué.')
+        say('5/6 — Empreinte Chromaprint / AcoustID')
+        fp=run(['fpcalc','-json',out],True)
+        fpdata=json.loads(fp.stdout)
+        if not fpdata.get('fingerprint') or float(fpdata.get('duration') or 0)<=0: raise RuntimeError('Empreinte Chromaprint invalide.')
+        lufs=loudness(out)
+        report={'engine':'MFTH_AUDIO_ENGINE','date_utc':datetime.now(timezone.utc).isoformat(),'id':mid,'artist':ARTIST,'title':title,'album':album,'source':str(source),'source_info':original,'master_info':info,'loudness':lufs,'watermark':wm,'metadata':meta,'fingerprint_verified':True,'cover':str(cover) if cover else None}
+        dest_master=MASTERS/(token+'.flac'); dest_fp=FINGERPRINTS/(token+'.json'); dest_report=REPORTS/(token+'.json')
+        # Stage all outputs first. SUCCESS is recorded only after every output is in place.
+        staged=[(out,dest_master),(work/'fingerprint.json',dest_fp),(work/'report.json',dest_report)]
+        staged[1][0].write_text(json.dumps(fpdata,ensure_ascii=False,indent=2),encoding='utf-8')
+        staged[2][0].write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding='utf-8')
+        for src,dst in staged:
+            if dst.exists(): raise RuntimeError(f'Destination déjà existante, aucune écriture : {dst.name}')
+        for src,dst in staged:
+            dst.parent.mkdir(parents=True,exist_ok=True); os.replace(src,dst); published.append(dst)
+        append_row(REGISTRY,[mid,title,album,track,'SUCCESS',dest_master,dest_fp,dest_report,datetime.now(timezone.utc).isoformat()])
+        say(f'6/6 — VALIDÉ : {dest_master}')
+        return report
+    except Exception as exc:
+        for p in reversed(published): p.unlink(missing_ok=True)
+        append_row(FAILED,[mid,title,album,track,'FAILED',str(source),str(exc)[:500],datetime.now(timezone.utc).isoformat()])
+        raise
+    finally: shutil.rmtree(work,ignore_errors=True)
+
+def collect(args):
+    if args.file: return [(args.file,args.album,args.track)]
+    items=[]
+    if IN_SINGLE.exists(): items += [(p,'',1) for p in sorted(IN_SINGLE.iterdir(),key=natural) if p.is_file() and p.suffix.lower() in AUDIO_EXTS]
+    if IN_ALBUM.exists():
+        for folder in sorted((p for p in IN_ALBUM.iterdir() if p.is_dir()),key=natural):
+            items += [(p,folder.name,i) for i,p in enumerate(sorted(folder.iterdir(),key=natural),1) if p.is_file() and p.suffix.lower() in AUDIO_EXTS]
+    return items
+
+def main():
+    ap=argparse.ArgumentParser(description='MFTH Audio Engine — un seul master FLAC vérifié par morceau')
+    ap.add_argument('--file',type=Path); ap.add_argument('--album',default=''); ap.add_argument('--track',type=int,default=1)
+    ap.add_argument('--check',action='store_true',help='Vérifier les dépendances et les dossiers sans traiter de morceau')
+    args=ap.parse_args(); mkdirs(); require_tools()
+    if args.check: say('MFTH Audio Engine : dépendances, clé et dossiers vérifiés.'); return
+    with LOCK.open('a+') as lock:
+        try: fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        except BlockingIOError: raise RuntimeError('Une autre instance MFTH est déjà active.')
+        try:
+            items=collect(args)
+            if not items: say(f'Aucun audio trouvé. Déposez les morceaux dans {IN_SINGLE} ou {IN_ALBUM}.'); return
+            for i,(src,album,track) in enumerate(items,1):
+                say(f'\nMorceau {i}/{len(items)}')
+                try: process(src,album,track)
+                except Exception as e: say(f'ÉCHEC — {src.name} : {e}')
+        finally: fcntl.flock(lock,fcntl.LOCK_UN)
+
+if __name__=='__main__':
+    try: main()
+    except Exception as exc: say(f'ARRÊT DE SÉCURITÉ : {exc}'); sys.exit(1)
