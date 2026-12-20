@@ -118,5 +118,10 @@
     "/data/data/com.termux/files/home/MFTH_SYSTEM/LAST_ID": "85daaf6f7055cd5736287faed9603d712920092c4f8fd0097ec3b650bf27530e"
   },
   "protected_unchanged": true,
-  "local_report": "/storage/emulated/0/MFTH/SORTIE/REPORTS/DIAGNOSTIC_20261220_190844.json"
+  "local_report": "/storage/emulated/0/MFTH/SORTIE/REPORTS/DIAGNOSTIC_20261220_190844.json",
+  "github": {
+    "status": "UPLOADED",
+    "path": "DIAGNOSTICS/DIAGNOSTIC_20261220_190844.json",
+    "commit": "0500eb9385dea552b3f4e3327571061a841924f7"
+  }
 }
