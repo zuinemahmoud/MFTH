@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """MFTH Audio Engine — single verified 24-bit/48 kHz FLAC master workflow."""
 from __future__ import annotations
-import argparse, fcntl, hashlib, json, os, re, shutil, subprocess, sys, tempfile
+import argparse, fcntl, hashlib, json, math, os, re, shutil, subprocess, sys, tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 from mfth_cli import MFTHConsole
@@ -46,6 +46,11 @@ def require_tools():
     except ImportError: raise RuntimeError('Module Python mutagen absent.')
     if not KEY.is_file() or not os.access(KEY, os.R_OK) or KEY.stat().st_size == 0:
         raise RuntimeError(f'Clé MFTH absente ou illisible : {KEY}. Aucune clé ne sera créée ou remplacée.')
+
+def require_compare_tools():
+    missing = [x for x in ("ffmpeg", "ffprobe") if not shutil.which(x)]
+    if missing:
+        raise RuntimeError("Outils de comparaison manquants : " + ", ".join(missing))
 
 def mkdirs():
     for p in (SYSTEM, IN_SINGLE, IN_ALBUM, COVERS, MASTERS, FINGERPRINTS, REPORTS, TEMP): p.mkdir(parents=True, exist_ok=True)
@@ -150,6 +155,103 @@ def loudness(path):
     d=json.loads(found[-1])
     return {'integrated_lufs':float(d['input_i']),'true_peak_dbtp':float(d['input_tp']),'lra':float(d['input_lra'])}
 
+
+def _metric_number(value):
+    try:
+        number = float(value)
+        return number if math.isfinite(number) else None
+    except (TypeError, ValueError):
+        return None
+
+def _astats_measure(path, filters=""):
+    chain = (filters + ",") if filters else ""
+    p = run([
+        "ffmpeg", "-hide_banner", "-nostats", "-v", "info",
+        "-i", path, "-af", chain + "astats=metadata=0:reset=0",
+        "-f", "null", "-"
+    ], True, False)
+    if p.returncode:
+        return None
+    log = p.stderr or ""
+    number = r"(-?inf|[-+]?(?:\\d+(?:\\.\\d*)?|\\.\\d+))"
+    rms = re.findall(r"RMS level dB:\\s*" + number, log, re.I)
+    peak = re.findall(r"Peak level dB:\\s*" + number, log, re.I)
+    clipped = re.findall(r"Number of clipped samples:\\s*([0-9.]+)", log, re.I)
+    if not rms or not peak:
+        return None
+    channels = [_metric_number(x) for x in rms[:2]]
+    return {
+        "rms_dbfs": _metric_number(rms[-1]),
+        "peak_dbfs": _metric_number(peak[-1]),
+        "channel_rms_dbfs": channels,
+        "clipped_samples": int(float(clipped[-1])) if clipped else None
+    }
+
+def signal_analysis(path, channels):
+    warnings = []
+    base = _astats_measure(path)
+    result = {
+        "method": "FFmpeg astats",
+        "rms_dbfs": None,
+        "peak_dbfs": None,
+        "crest_factor_db": None,
+        "clipped_samples": None,
+        "stereo_correlation": None,
+        "stereo_width_mid_side_db": None,
+        "spectral_bands_rms_dbfs": {
+            "low_20_250_hz": None,
+            "mid_250_4000_hz": None,
+            "high_4000_20000_hz": None
+        },
+        "warnings": warnings
+    }
+    if not base:
+        warnings.append("Analyse astats indisponible.")
+        return result
+
+    result["rms_dbfs"] = base["rms_dbfs"]
+    result["peak_dbfs"] = base["peak_dbfs"]
+    result["clipped_samples"] = base["clipped_samples"]
+    if base["rms_dbfs"] is not None and base["peak_dbfs"] is not None:
+        result["crest_factor_db"] = round(
+            base["peak_dbfs"] - base["rms_dbfs"], 3
+        )
+
+    if channels == 2:
+        side = _astats_measure(path, "pan=mono|c0=FL-FR")
+        mid = _astats_measure(path, "pan=mono|c0=FL+FR")
+        lr = base.get("channel_rms_dbfs") or []
+        if side and mid and len(lr) >= 2 and all(x is not None for x in lr):
+            l = 10 ** (lr[0] / 20)
+            r = 10 ** (lr[1] / 20)
+            d = 10 ** (side["rms_dbfs"] / 20) if side["rms_dbfs"] is not None else None
+            m = 10 ** (mid["rms_dbfs"] / 20) if mid["rms_dbfs"] is not None else None
+            if d is not None and l > 0 and r > 0:
+                result["stereo_correlation"] = round(
+                    max(-1.0, min(1.0, (l*l + r*r - d*d) / (2*l*r))), 4
+                )
+            if d is not None and m is not None and m > 0:
+                result["stereo_width_mid_side_db"] = round(
+                    20 * math.log10(max(d, 1e-15) / m), 3
+                )
+        else:
+            warnings.append("Mesures de corrélation ou Mid/Side indisponibles.")
+    else:
+        warnings.append("Mesures stéréo non applicables : le fichier n'est pas stéréo.")
+
+    bands = {
+        "low_20_250_hz": "highpass=f=20,lowpass=f=250",
+        "mid_250_4000_hz": "highpass=f=250,lowpass=f=4000",
+        "high_4000_20000_hz": "highpass=f=4000,lowpass=f=20000"
+    }
+    for label, filters in bands.items():
+        measured = _astats_measure(path, filters)
+        if measured:
+            result["spectral_bands_rms_dbfs"][label] = measured["rms_dbfs"]
+        else:
+            warnings.append("Bande spectrale non mesurée : " + label)
+    return result
+
 def watermark_message(mid): return hashlib.sha256(f'{mid}|{ARTIST}|{SIGNATURE}'.encode()).hexdigest()[:32]
 def add_and_verify_watermark(wav, flac, mid, gain_db=0.0):
     msg=watermark_message(mid); pre=wav.with_name('watermark_input.wav')
@@ -189,8 +291,9 @@ def tag_master(path,title,album,track,mid,cover):
             "cover_path": str(cover) if cover else None,
             "written_tags": written}
 
+
 def compare_masters(file_a, file_b):
-    """Comparaison technique en lecture seule : aucun ID ni traitement audio."""
+    """Comparaison technique en lecture seule des deux fichiers."""
     a, b = Path(file_a).expanduser(), Path(file_b).expanduser()
     if not a.is_file() or not b.is_file():
         raise RuntimeError("Les deux fichiers à comparer doivent exister.")
@@ -198,44 +301,92 @@ def compare_masters(file_a, file_b):
         raise RuntimeError("Choisissez deux fichiers différents.")
     if not integrity(a) or not integrity(b):
         raise RuntimeError("Un des fichiers échoue au contrôle de décodage.")
+
     ia, ib = probe(a), probe(b)
     la, lb = loudness(a), loudness(b)
+    aa = signal_analysis(a, ia["channels"])
+    ab = signal_analysis(b, ib["channels"])
+
     result = {
         "mode": "COMPARISON_READ_ONLY",
         "date_utc": datetime.now(timezone.utc).isoformat(),
         "file_a": str(a), "file_b": str(b),
-        "a": {"info": ia, "loudness": la},
-        "b": {"info": ib, "loudness": lb},
+        "sha256_a": sha256_file(a), "sha256_b": sha256_file(b),
+        "a": {"info": ia, "loudness": la, "signal": aa},
+        "b": {"info": ib, "loudness": lb, "signal": ab},
         "same_duration": abs(ia["duration"] - ib["duration"]) <= 0.05,
         "same_sample_rate": ia["sample_rate"] == ib["sample_rate"],
-        "same_channels": ia["channels"] == ib["channels"]
+        "same_channels": ia["channels"] == ib["channels"],
+        "read_only": True
     }
     report_name = "COMPARISON_" + datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S_%f") + ".json"
-    atomic_text(REPORTS / report_name, json.dumps(result, ensure_ascii=False, indent=2))
     result["comparison_report"] = str(REPORTS / report_name)
+    atomic_text(REPORTS / report_name, json.dumps(result, ensure_ascii=False, indent=2))
     return result
+
+def _display_metric(value, unit=""):
+    if value is None:
+        return "non mesuré"
+    return f"{value:.2f}{unit}"
 
 def print_comparison(result):
     a, b = result["a"], result["b"]
-    say("\\nMFTH — COMPARAISON EN LECTURE SEULE")
+    say("\nMFTH — COMPARAISON EN LECTURE SEULE")
     say("A : " + result["file_a"])
     say("B : " + result["file_b"])
-    for key, label in [("codec", "Codec"), ("sample_rate", "Fréquence"),
-                       ("bits", "Profondeur"), ("channels", "Canaux"),
-                       ("duration", "Durée")]:
+
+    for key, label in [
+        ("codec", "Codec"), ("sample_rate", "Fréquence"),
+        ("bits", "Profondeur"), ("channels", "Canaux"),
+        ("duration", "Durée")
+    ]:
         av, bv = a["info"].get(key), b["info"].get(key)
         if key == "duration":
             av, bv = f"{av:.2f} s", f"{bv:.2f} s"
-        say(f"{label:<18} A: {av} | B: {bv}")
+        say(f"{label:<25} A: {av} | B: {bv}")
+
+    say("\nLOUDNESS")
     for key, label, unit in [
-        ("integrated_lufs", "LUFS", " LUFS"),
+        ("integrated_lufs", "LUFS intégré", " LUFS"),
         ("true_peak_dbtp", "True Peak", " dBTP"),
         ("lra", "LRA", " LU")
     ]:
-        say(f"{label:<18} A: {a['loudness'][key]:.2f}{unit} | B: {b['loudness'][key]:.2f}{unit}")
+        say(f"{label:<25} A: {_display_metric(a['loudness'][key], unit)} | B: {_display_metric(b['loudness'][key], unit)}")
+
+    say("\nANALYSE DU SIGNAL")
+    for key, label, unit in [
+        ("rms_dbfs", "RMS", " dBFS"),
+        ("peak_dbfs", "Crête échantillon", " dBFS"),
+        ("crest_factor_db", "Facteur de crête", " dB"),
+        ("clipped_samples", "Échantillons écrêtés", ""),
+        ("stereo_correlation", "Corrélation stéréo", ""),
+        ("stereo_width_mid_side_db", "Largeur Mid/Side", " dB")
+    ]:
+        av = a["signal"].get(key)
+        bv = b["signal"].get(key)
+        if key == "clipped_samples":
+            fa = "non mesuré" if av is None else str(av)
+            fb = "non mesuré" if bv is None else str(bv)
+        else:
+            fa, fb = _display_metric(av, unit), _display_metric(bv, unit)
+        say(f"{label:<25} A: {fa} | B: {fb}")
+
+    say("\nÉQUILIBRE SPECTRAL — RMS PAR BANDE")
+    for key, label in [
+        ("low_20_250_hz", "Graves 20–250 Hz"),
+        ("mid_250_4000_hz", "Médiums 250–4000 Hz"),
+        ("high_4000_20000_hz", "Aigus 4–20 kHz")
+    ]:
+        av = a["signal"]["spectral_bands_rms_dbfs"].get(key)
+        bv = b["signal"]["spectral_bands_rms_dbfs"].get(key)
+        say(f"{label:<25} A: {_display_metric(av, ' dBFS')} | B: {_display_metric(bv, ' dBFS')}")
+
     for label, info in [("A", a["info"]), ("B", b["info"])]:
         valid = info["codec"] == "flac" and info["sample_rate"] == 48000 and info["bits"] == 24 and info["channels"] == 2
         say(f"Conformité format {label} : " + ("FLAC 24/48 stéréo" if valid else "hors spécification"))
+
+    say("SHA-256 A : " + result["sha256_a"][:16] + "…")
+    say("SHA-256 B : " + result["sha256_b"][:16] + "…")
     say("Rapport : " + result["comparison_report"])
     say("Aucun master, registre ou identifiant MFTH n’a été modifié.")
 
@@ -471,13 +622,18 @@ def main():
     ap.add_argument('--no-color',action='store_true',help='Désactiver les couleurs du terminal')
     ap.add_argument('--non-interactive',action='store_true',help='Exécution sans interaction utilisateur')
     ap.add_argument('--compare',nargs=2,metavar=('FICHIER_A','FICHIER_B'),help='Comparer deux masters en lecture seule')
-    args=ap.parse_args(); ui=MFTHConsole(disabled=args.no_color); mkdirs(); require_tools()
+    args=ap.parse_args(); ui=MFTHConsole(disabled=args.no_color); mkdirs()
     ui.banner()
-    if args.check: say('MFTH Audio Engine : dépendances, clé et dossiers vérifiés.'); return
     if args.compare:
+        require_compare_tools()
         result=compare_masters(*args.compare)
         print_comparison(result)
         return
+    if args.check:
+        require_tools()
+        say('MFTH Audio Engine : dépendances, clé et dossiers vérifiés.')
+        return
+    require_tools()
     with LOCK.open('a+') as lock:
         try: fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
         except BlockingIOError: raise RuntimeError('Une autre instance MFTH est déjà active.')
