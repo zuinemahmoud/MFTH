@@ -43,3 +43,25 @@ Avant de valider une version :
 - Vérifier que --compare ne crée aucun identifiant et ne modifie aucun fichier audio ni registre.
 - Vérifier les fichiers manquants, identiques et illisibles.
 - Ne jamais présenter une mesure non implémentée comme une mesure réelle.
+
+
+## Tests approfondis de comparaison
+- Comparer deux FLAC lisibles et vérifier les empreintes SHA-256.
+- Vérifier RMS, crête échantillon et facteur de crête.
+- Vérifier le nombre d'échantillons écrêtés ou le statut « non mesuré ».
+- Vérifier la corrélation stéréo et le rapport Mid/Side.
+- Vérifier les trois bandes spectrales et leur statut de mesure.
+- Vérifier que les mêmes méthodes sont appliquées à A et B.
+- Vérifier les fichiers mono, les formats différents et les durées différentes.
+- Vérifier que la comparaison fonctionne sans clé de watermark ni fpcalc.
+- Vérifier qu'aucun master, identifiant ou registre SUCCESS/FAILED n'est modifié.
+- Vérifier que le rapport JSON contient les deux SHA-256 et toutes les mesures disponibles.
+
+## Tests d'acceptation et de non-régression
+- Vérifier les tags finaux un par un après relecture du FLAC.
+- Vérifier l'audit des tags source et la justification de chaque décision.
+- Vérifier qu'une pochette ambiguë n'est pas choisie arbitrairement.
+- Vérifier le statut exact des empreintes locales et des soumissions AcoustID.
+- Vérifier les lots avec succès, doublons et échecs mélangés.
+- Vérifier que les anciens masters ne sont jamais écrasés.
+- Vérifier la compilation, --help, --check et --no-color.
