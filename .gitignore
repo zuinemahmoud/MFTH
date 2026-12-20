@@ -1,0 +1,51 @@
+# Secrets et identifiants
+*.key
+*SECRET*
+*KEY*
+*TOKEN*
+*PASSWORD*
+.env
+.env.*
+ACOUSTID_*
+
+# Empreintes, soumissions et registres
+*FINGERPRINT*
+*fingerprint*
+*acoustid*submission*
+*REGISTRY*
+*REGISTRE*
+*FAILED*
+*_LAST_ID
+LAST_ID
+*.tsv
+
+# Musique et fichiers audio
+*.flac
+*.mp3
+*.wav
+*.ogg
+*.m4a
+*.aac
+
+# Images et pochettes
+*.png
+*.jpg
+*.jpeg
+*.webp
+
+# Données, journaux et sauvegardes
+*.json
+*.log
+*.bak
+*.tmp
+BACKUPS/
+BACKUP/
+TEMP/
+TEST/
+MASTER_TEST/
+TEST_WATERMARK/
+
+# Python et système
+__pycache__/
+*.pyc
+.DS_Store
