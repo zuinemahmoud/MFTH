@@ -31,3 +31,15 @@ Avant de valider une version :
 - Vérifier que les échecs restent FAILED.
 - Vérifier le bilan global et le code de sortie.
 - Vérifier qu'aucun original ni master existant n'est remplacé.
+
+
+## Tests de sécurité, métadonnées et comparaison
+- Vérifier la détection d'une source déjà traitée par chemin ou empreinte SHA-256 avant attribution d'un identifiant.
+- Vérifier qu'un doublon ne crée aucun nouveau master, fingerprint ou SUCCESS.
+- Vérifier que les tags source sont lus sans modifier l'original.
+- Vérifier que le FLAC final contient les tags MFTH attendus, notamment LABEL, PUBLISHER et COMMENT.
+- Vérifier que le rapport conserve les tags source et documente les champs non repris.
+- Vérifier que --compare accepte deux fichiers existants et mesure les deux avec les mêmes méthodes.
+- Vérifier que --compare ne crée aucun identifiant et ne modifie aucun fichier audio ni registre.
+- Vérifier les fichiers manquants, identiques et illisibles.
+- Ne jamais présenter une mesure non implémentée comme une mesure réelle.
