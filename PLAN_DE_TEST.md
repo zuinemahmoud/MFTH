@@ -75,3 +75,17 @@ Avant de valider une version :
 - Affichage rouge des erreurs et respect de NO_COLOR.
 - Compilation Python, --help et --no-color.
 - Chaîne DSP strictement inchangée.
+
+
+## Tests pratiques validés — 20 décembre 2026
+- Comparaison réelle en lecture seule de deux masters : validée.
+- Refus des fichiers identiques, manquants et illisibles : validé.
+- Rapport JSON et empreintes SHA-256 : validés.
+- Protection des masters, registres et compteur : validée.
+- Mesures LUFS, True Peak et LRA sur fichier temporaire : validées.
+- Rejet d'un fichier audio corrompu : validé.
+- Watermark MFTH inséré puis vérifié sur fichier temporaire : validé.
+- FLAC 24 bits / 48 kHz / stéréo : validé.
+- Métadonnées MFTH écrites puis relues : validées.
+- Aucun mastering réel exécuté pendant ces tests.
+- Nettoyage des fichiers temporaires : confirmé.
