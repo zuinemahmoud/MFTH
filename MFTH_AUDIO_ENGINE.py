@@ -143,51 +143,94 @@ def tag_master(path,title,album,track,mid,cover):
 
 def process(source, album='', track=1):
     say(f'Analyse : {source.name}')
-    if not integrity(source): raise RuntimeError('Fichier source illisible ou décodage incomplet.')
-    original=probe(source); title=source.stem; album=album or title; mid=next_id(); token=f'{mid}_{safe(title)}'
-    work=Path(tempfile.mkdtemp(prefix='mfth_',dir=TEMP)); published=[]
     mid = None
     work = None
+    published = []
+    title = source.stem
+    album = album or title
     try:
-        wav=work/'decoded.wav'; mastered=work/'mastered.wav'; out=work/(token+'.flac')
+        if not integrity(source):
+            raise RuntimeError('Fichier source illisible ou décodage incomplet.')
+        original = probe(source)
+        mid = next_id()
+        token = f'{mid}_{safe(title)}'
+        work = Path(tempfile.mkdtemp(prefix='mfth_', dir=TEMP))
+        wav = work / 'decoded.wav'
+        mastered = work / 'mastered.wav'
+        out = work / (token + '.flac')
+
         say('1/6 — Décodage audio 24-bit / 48 kHz')
         run(['ffmpeg','-y','-v','error','-i',source,'-map','0:a:0','-vn','-ac','2','-ar','48000','-c:a','pcm_s24le',wav])
+
         say('2/6 — Traitement et normalisation')
-        # Conservative mastering chain; no optional dependency can block the core path.
         run(['ffmpeg','-y','-v','error','-i',wav,'-af','highpass=f=24,acompressor=threshold=0.85:ratio=1.15:attack=25:release=180,loudnorm=I=-13:TP=-1.15:LRA=11:linear=true','-ar','48000','-ac','2','-c:a','pcm_s24le',mastered])
+
         say('3/6 — Création du master FLAC et watermark')
-        wm=add_and_verify_watermark(mastered,out,mid)
+        wm = add_and_verify_watermark(mastered,out,mid)
+
         say('4/6 — Métadonnées et pochette')
-        cover=cover_for(title,album); meta=tag_master(out,title,album,track,mid,cover)
-        info=probe(out)
-        if info['codec']!='flac' or info['sample_rate']!=48000 or info['bits']!=24 or info['channels']!=2: raise RuntimeError(f'Master invalide : {info}')
-        if not integrity(out): raise RuntimeError('Contrôle de décodage du master échoué.')
+        cover = cover_for(title,album)
+        meta = tag_master(out,title,album,track,mid,cover)
+        info = probe(out)
+        if info['codec']!='flac' or info['sample_rate']!=48000 or info['bits']!=24 or info['channels']!=2:
+            raise RuntimeError(f'Master invalide : {info}')
+        if not integrity(out):
+            raise RuntimeError('Contrôle de décodage du master échoué.')
+
         say('5/6 — Empreinte Chromaprint / AcoustID')
-        fp=run(['fpcalc','-json',out],True)
-        fpdata=json.loads(fp.stdout)
-        if not fpdata.get('fingerprint') or float(fpdata.get('duration') or 0)<=0: raise RuntimeError('Empreinte Chromaprint invalide.')
-        lufs=loudness(out)
-        lufs_ok=abs(lufs['integrated_lufs']-TARGET_LUFS)<=TOLERANCE
-        peak_ok=lufs['true_peak_dbtp']<=TARGET_TP+TOLERANCE
-        if not (lufs_ok and peak_ok): raise RuntimeError(f'QC loudness hors tolérance : {lufs} (cible {TARGET_LUFS} LUFS / {TARGET_TP} dBTP ±{TOLERANCE})')
-        report={'engine':'MFTH_AUDIO_ENGINE','date_utc':datetime.now(timezone.utc).isoformat(),'id':mid,'artist':ARTIST,'title':title,'album':album,'source':str(source),'source_info':original,'master_info':info,'loudness':lufs,'watermark':wm,'metadata':meta,'fingerprint_verified':True,'cover':str(cover) if cover else None}
-        dest_master=MASTERS/(token+'.flac'); dest_fp=FINGERPRINTS/(token+'.json'); dest_report=REPORTS/(token+'.json')
-        # Stage all outputs first. SUCCESS is recorded only after every output is in place.
-        staged=[(out,dest_master),(work/'fingerprint.json',dest_fp),(work/'report.json',dest_report)]
+        fp = run(['fpcalc','-json',out],True)
+        fpdata = json.loads(fp.stdout)
+        if not fpdata.get('fingerprint') or float(fpdata.get('duration') or 0)<=0:
+            raise RuntimeError('Empreinte Chromaprint invalide.')
+
+        lufs = loudness(out)
+        lufs_ok = abs(lufs['integrated_lufs']-TARGET_LUFS)<=TOLERANCE
+        peak_ok = lufs['true_peak_dbtp']<=TARGET_TP+TOLERANCE
+        if not (lufs_ok and peak_ok):
+            raise RuntimeError(f'QC loudness hors tolérance : {lufs} (cible {TARGET_LUFS} LUFS / {TARGET_TP} dBTP ±{TOLERANCE})')
+
+        report = {
+            'engine':'MFTH_AUDIO_ENGINE',
+            'date_utc':datetime.now(timezone.utc).isoformat(),
+            'id':mid,'artist':ARTIST,'title':title,'album':album,
+            'source':str(source),'source_info':original,
+            'master_info':info,'loudness':lufs,'watermark':wm,
+            'metadata':meta,'fingerprint_verified':True,
+            'cover':str(cover) if cover else None
+        }
+        dest_master = MASTERS/(token+'.flac')
+        dest_fp = FINGERPRINTS/(token+'.json')
+        dest_report = REPORTS/(token+'.json')
+        staged = [
+            (out,dest_master),
+            (work/'fingerprint.json',dest_fp),
+            (work/'report.json',dest_report)
+        ]
         staged[1][0].write_text(json.dumps(fpdata,ensure_ascii=False,indent=2),encoding='utf-8')
         staged[2][0].write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding='utf-8')
+
         for src,dst in staged:
-            if dst.exists(): raise RuntimeError(f'Destination déjà existante, aucune écriture : {dst.name}')
+            if dst.exists():
+                raise RuntimeError(f'Destination déjà existante, aucune écriture : {dst.name}')
         for src,dst in staged:
-            dst.parent.mkdir(parents=True,exist_ok=True); os.replace(src,dst); published.append(dst)
+            dst.parent.mkdir(parents=True,exist_ok=True)
+            os.replace(src,dst)
+            published.append(dst)
+
         append_row(REGISTRY,[mid,title,album,track,'SUCCESS',dest_master,dest_fp,dest_report,datetime.now(timezone.utc).isoformat()])
         say(f'6/6 — VALIDÉ : {dest_master}')
         return report
+
     except Exception as exc:
-        for p in reversed(published): p.unlink(missing_ok=True)
-        append_row(FAILED,[mid,title,album,track,'FAILED',str(source),str(exc)[:500],datetime.now(timezone.utc).isoformat()])
+        for item in reversed(published):
+            item.unlink(missing_ok=True)
+        append_row(FAILED,[mid or 'UNASSIGNED',title,album,track,'FAILED',str(source),str(exc)[:500],datetime.now(timezone.utc).isoformat()])
         raise
-    finally: shutil.rmtree(work,ignore_errors=True)
+
+    finally:
+        if work is not None:
+            shutil.rmtree(work,ignore_errors=True)
+
 
 def _mfth_collect_original(args):
     if args.file: return [(args.file,args.album,args.track)]
