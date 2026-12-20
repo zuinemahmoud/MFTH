@@ -173,10 +173,10 @@ def _astats_measure(path, filters=""):
     if p.returncode:
         return None
     log = p.stderr or ""
-    number = r"(-?inf|[-+]?(?:\\d+(?:\\.\\d*)?|\\.\\d+))"
-    rms = re.findall(r"RMS level dB:\\s*" + number, log, re.I)
-    peak = re.findall(r"Peak level dB:\\s*" + number, log, re.I)
-    clipped = re.findall(r"Number of clipped samples:\\s*([0-9.]+)", log, re.I)
+    number = r"(-?inf|[-+]?(?:\d+(?:\.\d*)?|\.\d+))"
+    rms = re.findall(r"RMS level dB:\s*" + number, log, re.I)
+    peak = re.findall(r"Peak level dB:\s*" + number, log, re.I)
+    clipped = re.findall(r"Number of clipped samples:\s*([0-9.]+)", log, re.I)
     if not rms or not peak:
         return None
     channels = [_metric_number(x) for x in rms[:2]]
