@@ -115,9 +115,13 @@ def loudness(path):
     return {'integrated_lufs':float(d['input_i']),'true_peak_dbtp':float(d['input_tp']),'lra':float(d['input_lra'])}
 
 def watermark_message(mid): return hashlib.sha256(f'{mid}|{ARTIST}|{SIGNATURE}'.encode()).hexdigest()[:32]
-def add_and_verify_watermark(wav, flac, mid):
+def add_and_verify_watermark(wav, flac, mid, gain_db=0.0):
     msg=watermark_message(mid); pre=wav.with_name('watermark_input.wav')
-    run(['ffmpeg','-y','-v','error','-i',wav,'-af',f'loudnorm=I={TARGET_LUFS}:TP=-1.15:LRA=11:linear=true','-ar','48000','-ac','2','-c:a','pcm_s24le',pre])
+    conversion = ['ffmpeg', '-y', '-v', 'error', '-i', wav]
+    if abs(gain_db) > 0.001:
+        conversion += ['-af', f'volume={gain_db:.4f}dB']
+    conversion += ['-ar', '48000', '-ac', '2', '-c:a', 'pcm_s24le', pre]
+    run(conversion)
     run(['audiowmark','add','--key',KEY,pre,flac.with_suffix('.wm.wav'),msg])
     wm=flac.with_suffix('.wm.wav')
     run(['ffmpeg','-y','-v','error','-i',wm,'-ar','48000','-ac','2','-c:a','flac','-sample_fmt','s32','-bits_per_raw_sample','24','-compression_level','8',flac])
@@ -141,7 +145,7 @@ def tag_master(path,title,album,track,mid,cover):
     if check.get('MFTH_ID') != [mid] or check.get('ARTIST') != [ARTIST]: raise RuntimeError('Vérification des métadonnées échouée.')
     return {'verified':True,'cover_embedded':bool(cover)}
 
-def process(source, album='', track=1):
+def process(source, album='', track=1, ui=None):
     say(f'Analyse : {source.name}')
     mid = None
     work = None
@@ -152,6 +156,15 @@ def process(source, album='', track=1):
         if not integrity(source):
             raise RuntimeError('Fichier source illisible ou décodage incomplet.')
         original = probe(source)
+        if ui:
+            ui.info("ANALYSE DE LA SOURCE", {
+                "Codec": original["codec"],
+                "Fréquence": f'{original["sample_rate"]} Hz',
+                "Profondeur": f'{original["bits"]} bits',
+                "Canaux": original["channels"],
+                "Durée": f'{original["duration"]:.2f} secondes',
+                "Taille": f'{source.stat().st_size / 1048576:.2f} MiB',
+            })
         mid = next_id()
         token = f'{mid}_{safe(title)}'
         work = Path(tempfile.mkdtemp(prefix='mfth_', dir=TEMP))
@@ -159,35 +172,86 @@ def process(source, album='', track=1):
         mastered = work / 'mastered.wav'
         out = work / (token + '.flac')
 
-        say('1/6 — Décodage audio 24-bit / 48 kHz')
+        if ui:
+            ui.stage(1, 6, "DÉCODAGE AUDIO", "Conversion vers PCM 24-bit / 48 kHz / stéréo.")
+        else:
+            say('1/6 — Décodage audio 24-bit / 48 kHz')
         run(['ffmpeg','-y','-v','error','-i',source,'-map','0:a:0','-vn','-ac','2','-ar','48000','-c:a','pcm_s24le',wav])
 
-        say('2/6 — Traitement et normalisation')
+        if ui:
+            ui.stage(2, 6, "TRAITEMENT ET NORMALISATION", "Filtrage léger, compression et cible de loudness.")
+        else:
+            say('2/6 — Traitement et normalisation')
         run(['ffmpeg','-y','-v','error','-i',wav,'-af','highpass=f=24,acompressor=threshold=0.85:ratio=1.15:attack=25:release=180,loudnorm=I=-13:TP=-1.15:LRA=11:linear=true','-ar','48000','-ac','2','-c:a','pcm_s24le',mastered])
 
-        say('3/6 — Création du master FLAC et watermark')
-        wm = add_and_verify_watermark(mastered,out,mid)
+        if ui:
+            ui.stage(3, 6, "MASTER FLAC ET WATERMARK", "Création du FLAC, insertion et vérification du watermark.")
+        else:
+            say('3/6 — Création du master FLAC et watermark')
 
-        say('4/6 — Métadonnées et pochette')
+        wm = add_and_verify_watermark(mastered, out, mid)
+        lufs = loudness(out)
+
+        # Correction de niveau mesurée sur le FLAC réellement produit.
+        # Chaque reprise repart du WAV masterisé et réinsère le watermark.
+        for attempt in range(3):
+            lufs_ok = abs(lufs["integrated_lufs"] - TARGET_LUFS) <= TOLERANCE
+            peak_ok = lufs["true_peak_dbtp"] <= TARGET_TP + TOLERANCE
+            if lufs_ok and peak_ok:
+                break
+
+            if attempt == 2:
+                raise RuntimeError(
+                    f"QC loudness toujours hors tolérance après 3 mesures : {lufs}"
+                )
+
+            gain_lufs = TARGET_LUFS - lufs["integrated_lufs"]
+            gain_peak = (TARGET_TP - 0.15) - lufs["true_peak_dbtp"]
+            correction = max(-3.0, min(3.0, min(gain_lufs, gain_peak)))
+
+            if ui:
+                ui.info("CORRECTION AUTOMATIQUE QC", {
+                    "Tentative": f"{attempt + 1}/2",
+                    "LUFS mesuré": f'{lufs["integrated_lufs"]:.2f}',
+                    "True Peak": f'{lufs["true_peak_dbtp"]:.2f} dBTP',
+                    "Gain correctif": f"{correction:+.2f} dB",
+                })
+
+            wm = add_and_verify_watermark(mastered, out, mid, gain_db=correction)
+            lufs = loudness(out)
+
+        if ui:
+            ui.stage(4, 6, "MÉTADONNÉES ET POCHETTE", "Écriture des tags MFTH et intégration de la pochette.")
+        else:
+            say('4/6 — Métadonnées et pochette')
         cover = cover_for(title,album)
         meta = tag_master(out,title,album,track,mid,cover)
         info = probe(out)
+        if ui:
+            ui.info("MASTER PRODUIT", {
+                "Codec": info["codec"],
+                "Fréquence": f'{info["sample_rate"]} Hz',
+                "Profondeur": f'{info["bits"]} bits',
+                "Canaux": info["channels"],
+                "Durée": f'{info["duration"]:.2f} secondes',
+                "Loudness": f'{lufs["integrated_lufs"]:.2f} LUFS',
+                "True Peak": f'{lufs["true_peak_dbtp"]:.2f} dBTP',
+            })
         if info['codec']!='flac' or info['sample_rate']!=48000 or info['bits']!=24 or info['channels']!=2:
             raise RuntimeError(f'Master invalide : {info}')
         if not integrity(out):
             raise RuntimeError('Contrôle de décodage du master échoué.')
+        if ui:
+            ui.compare(original, info, lufs)
 
-        say('5/6 — Empreinte Chromaprint / AcoustID')
+        if ui:
+            ui.stage(5, 6, "EMPREINTE CHROMAPRINT / ACOUSTID", "Calcul local de l'empreinte ; aucune identification en ligne n'est supposée.")
+        else:
+            say('5/6 — Empreinte Chromaprint / AcoustID')
         fp = run(['fpcalc','-json',out],True)
         fpdata = json.loads(fp.stdout)
         if not fpdata.get('fingerprint') or float(fpdata.get('duration') or 0)<=0:
             raise RuntimeError('Empreinte Chromaprint invalide.')
-
-        lufs = loudness(out)
-        lufs_ok = abs(lufs['integrated_lufs']-TARGET_LUFS)<=TOLERANCE
-        peak_ok = lufs['true_peak_dbtp']<=TARGET_TP+TOLERANCE
-        if not (lufs_ok and peak_ok):
-            raise RuntimeError(f'QC loudness hors tolérance : {lufs} (cible {TARGET_LUFS} LUFS / {TARGET_TP} dBTP ±{TOLERANCE})')
 
         report = {
             'engine':'MFTH_AUDIO_ENGINE',
@@ -218,7 +282,10 @@ def process(source, album='', track=1):
             published.append(dst)
 
         append_row(REGISTRY,[mid,title,album,track,'SUCCESS',dest_master,dest_fp,dest_report,datetime.now(timezone.utc).isoformat()])
-        say(f'6/6 — VALIDÉ : {dest_master}')
+        if ui:
+            ui.success(dest_master)
+        else:
+            say(f'6/6 — VALIDÉ : {dest_master}')
         return report
 
     except Exception as exc:
@@ -293,10 +360,19 @@ def main():
         try:
             items=collect(args)
             if not items: say(f'Aucun audio trouvé. Déposez les morceaux dans {IN_SINGLE} ou {IN_ALBUM}.'); return
+            success_count = 0
+            failure_count = 0
             for i,(src,album,track) in enumerate(items,1):
                 ui.track(i,len(items),src.name)
-                try: process(src,album,track)
-                except Exception as e: ui.failure(src.name,str(e))
+                try:
+                    process(src,album,track,ui=ui)
+                    success_count += 1
+                except Exception as e:
+                    failure_count += 1
+                    ui.failure(src.name,str(e))
+            ui.summary(len(items), success_count, failure_count)
+            if failure_count:
+                raise SystemExit(2)
         finally: fcntl.flock(lock,fcntl.LOCK_UN)
 
 if __name__=='__main__':
