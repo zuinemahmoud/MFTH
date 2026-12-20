@@ -607,7 +607,9 @@ def _mfth_collect_original(args):
 
 
 def collect(args):
-    """Collecte les entrées historiques et les dossiers SINGLES/ALBUMS à la racine."""
+    """Collecte les entrées ; --file reste strictement limité au fichier demandé."""
+    if args.file:
+        return _mfth_collect_original(args)
     items = _mfth_collect_original(args)
     seen = set()
     for item in items:

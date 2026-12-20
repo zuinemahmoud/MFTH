@@ -89,3 +89,10 @@ Avant de valider une version :
 - Métadonnées MFTH écrites puis relues : validées.
 - Aucun mastering réel exécuté pendant ces tests.
 - Nettoyage des fichiers temporaires : confirmé.
+
+
+## Test de non-régression — collecte des fichiers
+- `--file` ne retourne que le fichier explicitement demandé, même si SINGLES et ALBUMS contiennent d'autres fichiers.
+- Sans `--file`, les entrées historiques et les dossiers SINGLES/ALBUMS sont détectés.
+- Aucun chemin ne doit apparaître deux fois dans la collecte.
+- Tests réalisés avec des fichiers fictifs ; aucun mastering réel.

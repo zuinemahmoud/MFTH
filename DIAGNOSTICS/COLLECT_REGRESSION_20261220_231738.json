@@ -1,0 +1,12 @@
+{
+  "suite": "MFTH collect regression",
+  "status": "PASS",
+  "tests": [
+    "OK — --file traite uniquement le fichier explicitement demandé",
+    "OK — détection des entrées historiques et des dossiers SINGLES/ALBUMS",
+    "OK — aucune entrée dupliquée dans la collecte"
+  ],
+  "mastering_executed": false,
+  "real_audio_used": false,
+  "real_masters_modified": false
+}

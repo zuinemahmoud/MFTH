@@ -370,3 +370,11 @@ Aucun morceau réel ne doit être retraité pour tester une fonction de comparai
 - COMPARISON ne crée aucun dossier de mastering, identifiant ou registre.
 - COMPARISON écrit uniquement son rapport dans REPORTS et préserve les audios.
 - Les erreurs sont affichées en rouge lorsque les couleurs sont disponibles.
+
+
+## 34. Mode fichier explicite et collecte automatique
+- `mfth --file FICHIER` traite exclusivement le fichier indiqué.
+- Le mode `--file` ne doit jamais ajouter les fichiers des dossiers SINGLES ou ALBUMS.
+- Sans `--file`, le moteur collecte les entrées historiques et les dossiers SINGLES/ALBUMS prévus.
+- La collecte évite les doublons de chemins.
+- Ces deux modes doivent être testés séparément sans lancer de mastering réel.
