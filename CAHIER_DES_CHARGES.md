@@ -192,3 +192,84 @@ Tester l'interface indépendamment et effectuer des tests de non-régression sur
 - Code de sortie non nul en cas d'échec.
 - Respect de NO_COLOR et --no-color.
 - L'interface ne doit pas modifier le DSP.
+
+17. Nettoyage et normalisation des métadonnées source
+- Lire et inventorier les tags de chaque source avant mastering.
+- Conserver dans le rapport les champs source, leurs valeurs et les décisions : conservé, remplacé ou retiré, avec justification.
+- Écarter du master les tags promotionnels, commentaires hors sujet, informations logicielles inutiles et mentions de générateurs IA explicitement présentes dans les métadonnées lorsqu'elles sont inappropriées.
+- Ne jamais modifier les métadonnées ni les octets des originaux.
+- Ne pas supprimer aveuglément les crédits, droits ou informations de provenance significatifs.
+- Les tags ne permettent pas de déterminer fiablement si l'audio a été créé par IA. Ne jamais prétendre détecter l'origine IA à partir des seules métadonnées.
+- Relire et vérifier les tags du FLAC final.
+Identité MFTH attendue :
+ARTIST=Mahmoud Zuine ; ALBUMARTIST=MFTH Studio ; LABEL/PUBLISHER=MFTH Studio ; COPYRIGHT=MFTH Studio ; COMMENT=MUSIC FROM THE HEART | Made in Morocco ; MFTH_ID unique ; TITLE, ALBUM, TRACKNUMBER et GENRE cohérents.
+- Préférer les métadonnées fiables aux suppositions tirées du nom de fichier. Signaler toute ambiguïté.
+
+18. Analyse technique avant/après
+Mesurer la source et le master avec des méthodes comparables :
+- LUFS intégré, True Peak, LRA, RMS, facteur de crête.
+- Corrélation et largeur stéréo.
+- Clipping et échantillons dépassant les seuils.
+- Équilibre spectral et répartition fréquentielle.
+- Distorsion uniquement si une méthode fiable est disponible.
+- Codec, fréquence, profondeur, canaux et durée.
+Toute mesure absente doit être indiquée « non mesuré ». Toute estimation doit être identifiée comme telle. Ne jamais inventer de résultat.
+
+19. Évaluation de la qualité
+Produire deux évaluations distinctes : qualité technique de la source et conformité technique du master.
+Échelle : Débutant, Intermédiaire, Medium, Professionnel, Ultra.
+- Définir chaque niveau par des critères mesurables.
+- Séparer conformité technique, qualité du signal et appréciation artistique.
+- Ne jamais attribuer un niveau sur la seule base des LUFS.
+- Fournir un diagnostic par morceau : points forts, défauts, risques et améliorations possibles.
+- Expliquer ce qui a changé, été préservé ou dégradé. Un gain de volume seul n'est pas une amélioration.
+
+20. Traçabilité et rapports
+Enregistrer les rapports complets dans :
+/storage/emulated/0/MFTH/SORTIE/REPORTS
+Tracer les informations réellement disponibles :
+- Mesures et métadonnées de la source.
+- Tags conservés, remplacés ou retirés et raisons.
+- Chaîne DSP et paramètres réellement utilisés.
+- Mesures avant/après.
+- Chaque correction de gain, mesure et décision.
+- Insertion et vérification du watermark.
+- Tags écrits puis relus.
+- Pochette sélectionnée, règle de correspondance et intégration vérifiée.
+- Propriétés et intégrité du FLAC.
+- Empreinte Chromaprint, durée, longueur et emplacement.
+- Diagnostic, évaluations, erreurs et statut final.
+Le terminal reste clair et concis ; le rapport conserve les détails. Aucune progression ni vérification fictive.
+
+21. Mode COMPARAISON de masters
+Ajouter un mode autonome, par exemple --compare FILE_A FILE_B.
+- Comparaison strictement en lecture seule : ne modifier, déplacer, renommer ou supprimer aucun fichier.
+- Ne lancer aucun mastering, ne créer aucun MFTH_ID et ne toucher ni aux masters ni aux registres SUCCESS/FAILED.
+- Mesurer les deux fichiers avec les mêmes méthodes et comparer les critères disponibles.
+- Expliquer les différences, avantages, défauts et limites.
+- Conclure sur la conformité technique, sans prétendre décider de la préférence artistique.
+- Signaler les formats ou durées incompatibles.
+- Rapport de comparaison séparé dans REPORTS, sans modification des masters.
+
+22. Stabilité et architecture
+- Conserver la chaîne DSP actuelle tant qu'une modification sonore n'a pas été explicitement approuvée.
+- Séparer analyse, métadonnées, DSP, watermark, contrôle qualité, empreintes, rapports et interface CLI.
+- L'interface et les diagnostics ne doivent jamais modifier le son.
+- Préserver les fonctions existantes et effectuer des tests de non-régression.
+- Faire évoluer MFTH_AUDIO_ENGINE.py : pas de nouvelles branches V11/V12.
+- Ne jamais écraser les originaux ni les anciens masters.
+- Détecter les sources déjà traitées avant toute nouvelle exécution et prévenir les doublons.
+- Ne jamais réutiliser un identifiant MFTH.
+- Aucun SUCCESS avant la vérification de tous les contrôles obligatoires.
+
+23. Règle permanente de documentation et synchronisation
+GitHub est la source de vérité :
+Dépôt zuinemahmoud/MFTH ; branche main ; fichier CAHIER_DES_CHARGES.md.
+- Ajouter régulièrement toute décision, exigence, correction, contrainte ou fonctionnalité validée dans les conversations MFTH, sans attendre que l'utilisateur le redemande.
+- Ne supprimer ni déformer les exigences précédentes.
+- Publier sur GitHub puis synchroniser la même version sur le téléphone dans le même cycle de travail.
+- Vérifier le contenu distant et son SHA, puis vérifier l'identité des copies locales par SHA-256.
+- Si l'accès direct au téléphone est impossible, fournir une commande Termux unique et claire. Ne jamais prétendre que la synchronisation est faite sans vérification.
+- Mettre à jour le cahier des charges au fil des décisions, pas seulement en fin de session.
+
+---
