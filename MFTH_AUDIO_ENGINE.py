@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse, fcntl, hashlib, json, os, re, shutil, subprocess, sys, tempfile
 from datetime import datetime, timezone
 from pathlib import Path
+from mfth_cli import MFTHConsole
 
 HOME = Path.home()
 ROOT = Path('/storage/emulated/0/MFTH')
@@ -104,7 +105,7 @@ def cover_for(title, album):
         if len(hits)==1: return hits[0]
     # Safe fallback: choose an explicitly named MFTH/artist logo, never an arbitrary cover.
     logos=[p for p in imgs if any(k in norm(p.stem).split() for k in ('mfth','logo','artist'))]
-    return logos[0] if len(logos)==1 else (imgs[0] if len(imgs)==1 else None)
+    return logos[0] if len(logos)==1 else None
 
 def loudness(path):
     p=run(['ffmpeg','-hide_banner','-nostats','-i',path,'-af',f'loudnorm=I={TARGET_LUFS}:TP={TARGET_TP}:LRA=11:print_format=json','-f','null','-'],True,False)
@@ -157,13 +158,16 @@ def process(source, album='', track=1):
         say('4/6 — Métadonnées et pochette')
         cover=cover_for(title,album); meta=tag_master(out,title,album,track,mid,cover)
         info=probe(out)
-        if info['codec']!='flac' or info['sample_rate']!=48000 or info['bits']!=24: raise RuntimeError(f'Master invalide : {info}')
+        if info['codec']!='flac' or info['sample_rate']!=48000 or info['bits']!=24 or info['channels']!=2: raise RuntimeError(f'Master invalide : {info}')
         if not integrity(out): raise RuntimeError('Contrôle de décodage du master échoué.')
         say('5/6 — Empreinte Chromaprint / AcoustID')
         fp=run(['fpcalc','-json',out],True)
         fpdata=json.loads(fp.stdout)
         if not fpdata.get('fingerprint') or float(fpdata.get('duration') or 0)<=0: raise RuntimeError('Empreinte Chromaprint invalide.')
         lufs=loudness(out)
+        lufs_ok=abs(lufs['integrated_lufs']-TARGET_LUFS)<=TOLERANCE
+        peak_ok=lufs['true_peak_dbtp']<=TARGET_TP+TOLERANCE
+        if not (lufs_ok and peak_ok): raise RuntimeError(f'QC loudness hors tolérance : {lufs} (cible {TARGET_LUFS} LUFS / {TARGET_TP} dBTP ±{TOLERANCE})')
         report={'engine':'MFTH_AUDIO_ENGINE','date_utc':datetime.now(timezone.utc).isoformat(),'id':mid,'artist':ARTIST,'title':title,'album':album,'source':str(source),'source_info':original,'master_info':info,'loudness':lufs,'watermark':wm,'metadata':meta,'fingerprint_verified':True,'cover':str(cover) if cover else None}
         dest_master=MASTERS/(token+'.flac'); dest_fp=FINGERPRINTS/(token+'.json'); dest_report=REPORTS/(token+'.json')
         # Stage all outputs first. SUCCESS is recorded only after every output is in place.
@@ -196,7 +200,10 @@ def main():
     ap=argparse.ArgumentParser(description='MFTH Audio Engine — un seul master FLAC vérifié par morceau')
     ap.add_argument('--file',type=Path); ap.add_argument('--album',default=''); ap.add_argument('--track',type=int,default=1)
     ap.add_argument('--check',action='store_true',help='Vérifier les dépendances et les dossiers sans traiter de morceau')
-    args=ap.parse_args(); mkdirs(); require_tools()
+    ap.add_argument('--no-color',action='store_true',help='Désactiver les couleurs du terminal')
+    ap.add_argument('--non-interactive',action='store_true',help='Exécution sans interaction utilisateur')
+    args=ap.parse_args(); ui=MFTHConsole(disabled=args.no_color); mkdirs(); require_tools()
+    ui.banner()
     if args.check: say('MFTH Audio Engine : dépendances, clé et dossiers vérifiés.'); return
     with LOCK.open('a+') as lock:
         try: fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
@@ -205,9 +212,9 @@ def main():
             items=collect(args)
             if not items: say(f'Aucun audio trouvé. Déposez les morceaux dans {IN_SINGLE} ou {IN_ALBUM}.'); return
             for i,(src,album,track) in enumerate(items,1):
-                say(f'\nMorceau {i}/{len(items)}')
+                ui.track(i,len(items),src.name)
                 try: process(src,album,track)
-                except Exception as e: say(f'ÉCHEC — {src.name} : {e}')
+                except Exception as e: ui.failure(src.name,str(e))
         finally: fcntl.flock(lock,fcntl.LOCK_UN)
 
 if __name__=='__main__':
