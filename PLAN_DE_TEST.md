@@ -22,3 +22,12 @@ Avant de valider une version :
 - Vérifier qu'un échec de traitement n'est jamais annoncé comme réussi.
 - Vérifier que les fichiers originaux et les anciens masters restent intacts.
 
+## Tests CLI et contrôle audio
+- Vérifier l'affichage orange et le mode sans couleur.
+- Vérifier les valeurs source et master.
+- Vérifier la comparaison des caractéristiques audio.
+- Vérifier LUFS, True Peak et LRA sur le FLAC final.
+- Vérifier toute correction suivie d'une nouvelle mesure.
+- Vérifier que les échecs restent FAILED.
+- Vérifier le bilan global et le code de sortie.
+- Vérifier qu'aucun original ni master existant n'est remplacé.
