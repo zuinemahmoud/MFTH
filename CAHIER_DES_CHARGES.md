@@ -178,3 +178,17 @@ Le code de l'interface doit être modulaire et séparé de la logique DSP et du 
 
 Tester l'interface indépendamment et effectuer des tests de non-régression sur le moteur stable existant.
 
+15. Mesures et comparaison audio CLI
+- Afficher les mesures réelles de la source et du master.
+- Comparer codec, fréquence, profondeur, canaux et durée.
+- Afficher LUFS intégré, True Peak et LRA mesurés sur le FLAC final.
+- Toute correction automatique doit être suivie d'une nouvelle mesure.
+- Le contrôle final porte sur le fichier réellement produit.
+
+16. Interface et bilan
+- Noms de fichiers en orange.
+- Cadres, séparateurs, étapes expliquées et valeurs mesurées.
+- Bilan total : validés, échecs et fichiers concernés.
+- Code de sortie non nul en cas d'échec.
+- Respect de NO_COLOR et --no-color.
+- L'interface ne doit pas modifier le DSP.
