@@ -1,0 +1,122 @@
+{
+  "schema": "MFTH_DIAGNOSTIC_V1",
+  "date_utc": "2026-12-20T19:08:44.807306+00:00",
+  "mode": "READ_ONLY",
+  "safety": {
+    "mastering_started": false,
+    "audio_modified": false,
+    "registries_modified": false,
+    "ids_created": false,
+    "secrets_collected": false
+  },
+  "engine_sha256": "4e547c4c80e3830f94fe1f1ab96f10eba98bcc9e9f0063d2799bbc15cc38d6d4",
+  "tools": {
+    "python": "/data/data/com.termux/files/usr/bin/python",
+    "ffmpeg": "/data/data/com.termux/files/usr/bin/ffmpeg",
+    "ffprobe": "/data/data/com.termux/files/usr/bin/ffprobe",
+    "fpcalc": "/data/data/com.termux/files/usr/bin/fpcalc",
+    "audiowmark": "/data/data/com.termux/files/usr/bin/audiowmark",
+    "gh": "/data/data/com.termux/files/usr/bin/gh"
+  },
+  "checks": {
+    "compile": {
+      "code": 0,
+      "out": "",
+      "err": ""
+    },
+    "help": {
+      "code": 0,
+      "out": "usage: MFTH_AUDIO_ENGINE.py [-h] [--file FILE] [--album ALBUM] [--track TRACK]\n                            [--check] [--no-color] [--non-interactive]\n                            [--compare FICHIER_A FICHIER_B]\n\nMFTH Audio Engine — un seul master FLAC vérifié par morceau\n\noptions:\n  -h, --help            show this help message and exit\n  --file FILE\n  --album ALBUM\n  --track TRACK\n  --check               Vérifier les dépendances et les dossiers sans traiter\n                        de morceau\n  --no-color            Désactiver les couleurs du terminal\n  --non-interactive     Exécution sans interaction utilisateur\n  --compare FICHIER_A FICHIER_B\n                        Comparer deux masters en lecture seule\n",
+      "err": ""
+    },
+    "engine_check": {
+      "code": 0,
+      "out": "════════════════════════════════════════════════════════════════════════════════\n                    MFTH STUDIO\n       MUSIC FROM THE HEART | Made in Morocco\n       AUDIO ENGINE • VERIFIED MASTER WORKFLOW\n════════════════════════════════════════════════════════════════════════════════\nSortie : FLAC 24-bit / 48 kHz / stéréo\nMode : traitement local • originaux préservés\n────────────────────────────────────────────────────────────────────────────────\nMFTH Audio Engine : dépendances, clé et dossiers vérifiés.\n",
+      "err": ""
+    },
+    "comparison": {
+      "code": 0,
+      "out": "════════════════════════════════════════════════════════════════════════════════\n                    MFTH STUDIO\n       MUSIC FROM THE HEART | Made in Morocco\n       AUDIO ENGINE • VERIFIED MASTER WORKFLOW\n════════════════════════════════════════════════════════════════════════════════\nSortie : FLAC 24-bit / 48 kHz / stéréo\nMode : traitement local • originaux préservés\n────────────────────────────────────────────────────────────────────────────────\n\nMFTH — COMPARAISON EN LECTURE SEULE\nA : /storage/emulated/0/MFTH/SORTIE/MASTERS/MFTH-0116_What Goes Around.flac\nB : /storage/emulated/0/MFTH/SORTIE/MASTERS/MFTH-0118_Speed love - MFTH - AXMANN.flac\nCodec                     A: flac | B: flac\nFréquence                 A: 48000 | B: 48000\nProfondeur                A: 24 | B: 24\nCanaux                    A: 2 | B: 2\nDurée                     A: 287.61 s | B: 256.78 s\n\nLOUDNESS\nLUFS intégré              A: -13.06 LUFS | B: -13.26 LUFS\nTrue Peak                 A: -0.87 dBTP | B: -1.05 dBTP\nLRA                       A: 3.90 LU | B: 3.10 LU\n\nANALYSE DU SIGNAL\nRMS                       A: -14.74 dBFS | B: -14.74 dBFS\nCrête échantillon         A: -1.02 dBFS | B: -1.09 dBFS\nFacteur de crête          A: 13.72 dB | B: 13.65 dB\nÉchantillons écrêtés      A: non mesuré | B: non mesuré\nCorrélation stéréo        A: 0.85 | B: 0.94\nLargeur Mid/Side          A: -10.77 dB | B: -15.02 dB\n\nÉQUILIBRE SPECTRAL — RMS PAR BANDE\nGraves 20–250 Hz          A: -16.43 dBFS | B: -16.23 dBFS\nMédiums 250–4000 Hz       A: -20.22 dBFS | B: -20.85 dBFS\nAigus 4–20 kHz            A: -29.79 dBFS | B: -29.21 dBFS\nConformité format A : FLAC 24/48 stéréo\nConformité format B : FLAC 24/48 stéréo\nSHA-256 A : 98665971868aabfe…\nSHA-256 B : 6fbb0dc57ab70b63…\nRapport : /storage/emulated/0/MFTH/SORTIE/REPORTS/COMPARISON_20261220_191003_647678.json\nAucun master, registre ou identifiant MFTH n’a été modifié.\n",
+      "err": ""
+    }
+  },
+  "masters": {
+    "MFTH-0116_What Goes Around.flac": {
+      "exists": true,
+      "sha256_before": "98665971868aabfe8fd925b45f73611eacb747a1958a6c6a9283cebe7ec8ba68",
+      "probe": {
+        "code": 0,
+        "out": "{\n    \"streams\": [\n        {\n            \"codec_name\": \"flac\",\n            \"sample_rate\": \"48000\",\n            \"channels\": 2,\n            \"bits_per_sample\": 0,\n            \"bits_per_raw_sample\": \"24\"\n        }\n    ],\n    \"format\": {\n        \"duration\": \"287.613500\"\n    }\n}\n",
+        "err": ""
+      },
+      "decode": {
+        "code": 0,
+        "out": "",
+        "err": ""
+      },
+      "astats": {
+        "code": 0,
+        "metrics": [
+          "[Parsed_astats_0 @ 0xb4000078f1c720c0] Peak level dB: -1.068282",
+          "[Parsed_astats_0 @ 0xb4000078f1c720c0] RMS level dB: -14.787019",
+          "[Parsed_astats_0 @ 0xb4000078f1c720c0] Bit depth: 23/24/24/24",
+          "[Parsed_astats_0 @ 0xb4000078f1c720c0] Peak level dB: -1.016963",
+          "[Parsed_astats_0 @ 0xb4000078f1c720c0] RMS level dB: -14.688243",
+          "[Parsed_astats_0 @ 0xb4000078f1c720c0] Bit depth: 23/24/24/24",
+          "[Parsed_astats_0 @ 0xb4000078f1c720c0] Overall",
+          "[Parsed_astats_0 @ 0xb4000078f1c720c0] Peak level dB: -1.016963",
+          "[Parsed_astats_0 @ 0xb4000078f1c720c0] RMS level dB: -14.737350",
+          "[Parsed_astats_0 @ 0xb4000078f1c720c0] Bit depth: 23/24/24/24",
+          "[Parsed_astats_0 @ 0xb4000078f1c720c0] Number of samples: 13805448"
+        ]
+      }
+    },
+    "MFTH-0118_Speed love - MFTH - AXMANN.flac": {
+      "exists": true,
+      "sha256_before": "6fbb0dc57ab70b6318fdd6929d0cb3ba694235b1016e42c1e6b7ae655e6a313a",
+      "probe": {
+        "code": 0,
+        "out": "{\n    \"streams\": [\n        {\n            \"codec_name\": \"flac\",\n            \"sample_rate\": \"48000\",\n            \"channels\": 2,\n            \"bits_per_sample\": 0,\n            \"bits_per_raw_sample\": \"24\"\n        }\n    ],\n    \"format\": {\n        \"duration\": \"256.781000\"\n    }\n}\n",
+        "err": ""
+      },
+      "decode": {
+        "code": 0,
+        "out": "",
+        "err": ""
+      },
+      "astats": {
+        "code": 0,
+        "metrics": [
+          "[Parsed_astats_0 @ 0xb40000746761bcc0] Peak level dB: -1.088465",
+          "[Parsed_astats_0 @ 0xb40000746761bcc0] RMS level dB: -14.719137",
+          "[Parsed_astats_0 @ 0xb40000746761bcc0] Bit depth: 23/24/24/24",
+          "[Parsed_astats_0 @ 0xb40000746761bcc0] Peak level dB: -1.101451",
+          "[Parsed_astats_0 @ 0xb40000746761bcc0] RMS level dB: -14.758629",
+          "[Parsed_astats_0 @ 0xb40000746761bcc0] Bit depth: 23/24/24/24",
+          "[Parsed_astats_0 @ 0xb40000746761bcc0] Overall",
+          "[Parsed_astats_0 @ 0xb40000746761bcc0] Peak level dB: -1.088465",
+          "[Parsed_astats_0 @ 0xb40000746761bcc0] RMS level dB: -14.738838",
+          "[Parsed_astats_0 @ 0xb40000746761bcc0] Bit depth: 23/24/24/24",
+          "[Parsed_astats_0 @ 0xb40000746761bcc0] Number of samples: 12325488"
+        ]
+      }
+    }
+  },
+  "warnings": [],
+  "protected_before": {
+    "/storage/emulated/0/MFTH/SORTIE/MASTERS/MFTH-0116_What Goes Around.flac": "98665971868aabfe8fd925b45f73611eacb747a1958a6c6a9283cebe7ec8ba68",
+    "/storage/emulated/0/MFTH/SORTIE/MASTERS/MFTH-0118_Speed love - MFTH - AXMANN.flac": "6fbb0dc57ab70b6318fdd6929d0cb3ba694235b1016e42c1e6b7ae655e6a313a",
+    "/data/data/com.termux/files/home/MFTH_SYSTEM/REGISTRY.tsv": "80ccde2d3494b80946ffba1d31aa7769638aefc50171be0ed2998fcc3bd6b145",
+    "/data/data/com.termux/files/home/MFTH_SYSTEM/FAILED_REGISTRY.tsv": "fa69ec8856d8548b0b8759b6c8c7f9d89e018a4a9662b61b1f9ec69bcb0d898d",
+    "/data/data/com.termux/files/home/MFTH_SYSTEM/LAST_ID": "85daaf6f7055cd5736287faed9603d712920092c4f8fd0097ec3b650bf27530e"
+  },
+  "protected_after": {
+    "/storage/emulated/0/MFTH/SORTIE/MASTERS/MFTH-0116_What Goes Around.flac": "98665971868aabfe8fd925b45f73611eacb747a1958a6c6a9283cebe7ec8ba68",
+    "/storage/emulated/0/MFTH/SORTIE/MASTERS/MFTH-0118_Speed love - MFTH - AXMANN.flac": "6fbb0dc57ab70b6318fdd6929d0cb3ba694235b1016e42c1e6b7ae655e6a313a",
+    "/data/data/com.termux/files/home/MFTH_SYSTEM/REGISTRY.tsv": "80ccde2d3494b80946ffba1d31aa7769638aefc50171be0ed2998fcc3bd6b145",
+    "/data/data/com.termux/files/home/MFTH_SYSTEM/FAILED_REGISTRY.tsv": "fa69ec8856d8548b0b8759b6c8c7f9d89e018a4a9662b61b1f9ec69bcb0d898d",
+    "/data/data/com.termux/files/home/MFTH_SYSTEM/LAST_ID": "85daaf6f7055cd5736287faed9603d712920092c4f8fd0097ec3b650bf27530e"
+  },
+  "protected_unchanged": true,
+  "local_report": "/storage/emulated/0/MFTH/SORTIE/REPORTS/DIAGNOSTIC_20261220_190844.json"
+}
