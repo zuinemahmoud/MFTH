@@ -146,6 +146,8 @@ def process(source, album='', track=1):
     if not integrity(source): raise RuntimeError('Fichier source illisible ou décodage incomplet.')
     original=probe(source); title=source.stem; album=album or title; mid=next_id(); token=f'{mid}_{safe(title)}'
     work=Path(tempfile.mkdtemp(prefix='mfth_',dir=TEMP)); published=[]
+    mid = None
+    work = None
     try:
         wav=work/'decoded.wav'; mastered=work/'mastered.wav'; out=work/(token+'.flac')
         say('1/6 — Décodage audio 24-bit / 48 kHz')
@@ -187,13 +189,50 @@ def process(source, album='', track=1):
         raise
     finally: shutil.rmtree(work,ignore_errors=True)
 
-def collect(args):
+def _mfth_collect_original(args):
     if args.file: return [(args.file,args.album,args.track)]
     items=[]
     if IN_SINGLE.exists(): items += [(p,'',1) for p in sorted(IN_SINGLE.iterdir(),key=natural) if p.is_file() and p.suffix.lower() in AUDIO_EXTS]
     if IN_ALBUM.exists():
         for folder in sorted((p for p in IN_ALBUM.iterdir() if p.is_dir()),key=natural):
             items += [(p,folder.name,i) for i,p in enumerate(sorted(folder.iterdir(),key=natural),1) if p.is_file() and p.suffix.lower() in AUDIO_EXTS]
+    return items
+
+
+def collect(args):
+    """Collecte les entrées historiques et les dossiers SINGLES/ALBUMS à la racine."""
+    items = _mfth_collect_original(args)
+    seen = set()
+    for item in items:
+        try:
+            seen.add(str(Path(item[0]).resolve()))
+        except Exception:
+            pass
+
+    extensions = {".wav", ".wave", ".flac", ".mp3", ".m4a", ".aac", ".ogg", ".opus", ".aiff", ".aif"}
+    roots = [
+        (ROOT / "SINGLES", ""),
+        (ROOT / "ALBUMS", None),
+    ]
+    for folder, album_name in roots:
+        if not folder.is_dir():
+            continue
+        if album_name is None:
+            groups = sorted((p for p in folder.iterdir() if p.is_dir()), key=lambda p:p.name.casefold())
+            for group in groups:
+                tracks = sorted((p for p in group.rglob("*") if p.is_file() and p.suffix.lower() in extensions), key=lambda p:str(p).casefold())
+                for number, path in enumerate(tracks, 1):
+                    key = str(path.resolve())
+                    if key not in seen:
+                        items.append((path, group.name, number))
+                        seen.add(key)
+        else:
+            tracks = sorted((p for p in folder.rglob("*") if p.is_file() and p.suffix.lower() in extensions), key=lambda p:str(p).casefold())
+            for number, path in enumerate(tracks, 1):
+                key = str(path.resolve())
+                if key not in seen:
+                    items.append((path, album_name, number))
+                    seen.add(key)
     return items
 
 def main():
