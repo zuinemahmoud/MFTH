@@ -88,6 +88,42 @@ def next_id():
             return f'MFTH-{new:04d}'
         finally: fcntl.flock(lock, fcntl.LOCK_UN)
 
+def sha256_file(path):
+    h = hashlib.sha256()
+    with Path(path).open("rb") as f:
+        for block in iter(lambda: f.read(1024 * 1024), b""):
+            h.update(block)
+    return h.hexdigest()
+
+def source_tags(path):
+    """Lit les tags sans modifier le fichier source."""
+    p = run(["ffprobe", "-v", "error", "-show_entries",
+             "format_tags:stream_tags", "-of", "json", path], True, False)
+    if p.returncode:
+        return {}
+    data = json.loads(p.stdout or "{}")
+    result = {}
+    for key, value in (data.get("format") or {}).get("tags", {}).items():
+        result[str(key).upper()] = str(value)
+    for stream in data.get("streams") or []:
+        for key, value in stream.get("tags", {}).items():
+            result.setdefault(str(key).upper(), str(value))
+    return result
+
+def find_duplicate_source(source, digest):
+    """Bloque une source déjà validée, par chemin ou empreinte SHA-256."""
+    resolved = str(Path(source).resolve())
+    for report_path in (REPORTS.glob("*.json") if REPORTS.exists() else ()):
+        try:
+            data = json.loads(report_path.read_text(encoding="utf-8"))
+            old_source = data.get("source", "")
+            same_path = old_source and str(Path(old_source).resolve()) == resolved
+            if data.get("source_sha256") == digest or same_path:
+                return {"report": str(report_path), "id": data.get("id")}
+        except Exception:
+            continue
+    return None
+
 def probe(path):
     p = run(['ffprobe','-v','error','-select_streams','a:0','-show_entries','stream=codec_name,sample_rate,channels,bits_per_sample,bits_per_raw_sample','-show_entries','format=duration','-of','json',path], True)
     d=json.loads(p.stdout); streams=d.get('streams') or []
@@ -137,13 +173,71 @@ def tag_master(path,title,album,track,mid,cover):
     from mutagen.flac import FLAC, Picture
     audio=FLAC(path)
     tags={'TITLE':title,'ARTIST':ARTIST,'ALBUMARTIST':ALBUM_ARTIST,'ALBUM':album,'PUBLISHER':'MFTH','GENRE':'Electronic','TRACKNUMBER':str(track),'COMMENT':SIGNATURE,'MFTH_ID':mid,'COPYRIGHT':'MFTH Studio'}
+    tags['LABEL']='MFTH Studio'
+    tags['PUBLISHER']='MFTH Studio'
+    audio.clear()
     for k,v in tags.items(): audio[k]=v
     audio.clear_pictures()
     if cover:
         pic=Picture(); pic.type=3; pic.mime={'.jpg':'image/jpeg','.jpeg':'image/jpeg','.png':'image/png','.webp':'image/webp'}[cover.suffix.lower()]; pic.desc='MFTH Artwork'; pic.data=cover.read_bytes(); audio.add_picture(pic)
     audio.save(); check=FLAC(path)
     if check.get('MFTH_ID') != [mid] or check.get('ARTIST') != [ARTIST]: raise RuntimeError('Vérification des métadonnées échouée.')
-    return {'verified':True,'cover_embedded':bool(cover)}
+    written = {k: (check.get(k) or [""])[0] for k in tags}
+    if written.get("LABEL") != "MFTH Studio" or written.get("COMMENT") != SIGNATURE:
+        raise RuntimeError("Vérification de l’identité MFTH échouée.")
+    return {"verified": True, "cover_embedded": bool(cover),
+            "cover_path": str(cover) if cover else None,
+            "written_tags": written}
+
+def compare_masters(file_a, file_b):
+    """Comparaison technique en lecture seule : aucun ID ni traitement audio."""
+    a, b = Path(file_a).expanduser(), Path(file_b).expanduser()
+    if not a.is_file() or not b.is_file():
+        raise RuntimeError("Les deux fichiers à comparer doivent exister.")
+    if a.resolve() == b.resolve():
+        raise RuntimeError("Choisissez deux fichiers différents.")
+    if not integrity(a) or not integrity(b):
+        raise RuntimeError("Un des fichiers échoue au contrôle de décodage.")
+    ia, ib = probe(a), probe(b)
+    la, lb = loudness(a), loudness(b)
+    result = {
+        "mode": "COMPARISON_READ_ONLY",
+        "date_utc": datetime.now(timezone.utc).isoformat(),
+        "file_a": str(a), "file_b": str(b),
+        "a": {"info": ia, "loudness": la},
+        "b": {"info": ib, "loudness": lb},
+        "same_duration": abs(ia["duration"] - ib["duration"]) <= 0.05,
+        "same_sample_rate": ia["sample_rate"] == ib["sample_rate"],
+        "same_channels": ia["channels"] == ib["channels"]
+    }
+    report_name = "COMPARISON_" + datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S_%f") + ".json"
+    atomic_text(REPORTS / report_name, json.dumps(result, ensure_ascii=False, indent=2))
+    result["comparison_report"] = str(REPORTS / report_name)
+    return result
+
+def print_comparison(result):
+    a, b = result["a"], result["b"]
+    say("\\nMFTH — COMPARAISON EN LECTURE SEULE")
+    say("A : " + result["file_a"])
+    say("B : " + result["file_b"])
+    for key, label in [("codec", "Codec"), ("sample_rate", "Fréquence"),
+                       ("bits", "Profondeur"), ("channels", "Canaux"),
+                       ("duration", "Durée")]:
+        av, bv = a["info"].get(key), b["info"].get(key)
+        if key == "duration":
+            av, bv = f"{av:.2f} s", f"{bv:.2f} s"
+        say(f"{label:<18} A: {av} | B: {bv}")
+    for key, label, unit in [
+        ("integrated_lufs", "LUFS", " LUFS"),
+        ("true_peak_dbtp", "True Peak", " dBTP"),
+        ("lra", "LRA", " LU")
+    ]:
+        say(f"{label:<18} A: {a['loudness'][key]:.2f}{unit} | B: {b['loudness'][key]:.2f}{unit}")
+    for label, info in [("A", a["info"]), ("B", b["info"])]:
+        valid = info["codec"] == "flac" and info["sample_rate"] == 48000 and info["bits"] == 24 and info["channels"] == 2
+        say(f"Conformité format {label} : " + ("FLAC 24/48 stéréo" if valid else "hors spécification"))
+    say("Rapport : " + result["comparison_report"])
+    say("Aucun master, registre ou identifiant MFTH n’a été modifié.")
 
 def process(source, album='', track=1, ui=None):
     say(f'Analyse : {source.name}')
@@ -156,6 +250,20 @@ def process(source, album='', track=1, ui=None):
         if not integrity(source):
             raise RuntimeError('Fichier source illisible ou décodage incomplet.')
         original = probe(source)
+        original_tags = source_tags(source)
+        source_digest = sha256_file(source)
+        duplicate = find_duplicate_source(source, source_digest)
+        if duplicate:
+            raise RuntimeError(
+                f"SOURCE DÉJÀ TRAITÉE : ID {duplicate.get('id') or 'historique inconnu'} ; "
+                f"rapport {duplicate['report']}. Aucun nouvel ID attribué."
+            )
+        title = (original_tags.get("TITLE") or title).strip() or title
+        album = (original_tags.get("ALBUM") or album or title).strip()
+        try:
+            track = int((original_tags.get("TRACKNUMBER") or str(track)).split("/")[0])
+        except (TypeError, ValueError):
+            pass
         if ui:
             ui.info("ANALYSE DE LA SOURCE", {
                 "Codec": original["codec"],
@@ -257,7 +365,18 @@ def process(source, album='', track=1, ui=None):
             'engine':'MFTH_AUDIO_ENGINE',
             'date_utc':datetime.now(timezone.utc).isoformat(),
             'id':mid,'artist':ARTIST,'title':title,'album':album,
-            'source':str(source),'source_info':original,
+            'source':str(source),'source_sha256':source_digest,'source_info':original,
+            'source_tags':original_tags,
+            'metadata_audit':{
+                'source_fields_read':len(original_tags),
+                'master_policy':'Liste blanche MFTH ; les tags source ne sont pas copiés automatiquement.',
+                'fields_not_carried_forward':sorted(set(original_tags)-{'TITLE','ALBUM','TRACKNUMBER'})
+            },
+            'dsp':{
+                'chain':'highpass=f=24,acompressor=threshold=0.85:ratio=1.15:attack=25:release=180,loudnorm=I=-13:TP=-1.15:LRA=11:linear=true',
+                'target_lufs':TARGET_LUFS,'target_true_peak_dbtp':TARGET_TP,'tolerance_lu':TOLERANCE
+            },
+            'master':str(MASTERS/(token+'.flac')),
             'master_info':info,'loudness':lufs,'watermark':wm,
             'metadata':meta,'fingerprint_verified':True,
             'cover':str(cover) if cover else None
@@ -351,9 +470,14 @@ def main():
     ap.add_argument('--check',action='store_true',help='Vérifier les dépendances et les dossiers sans traiter de morceau')
     ap.add_argument('--no-color',action='store_true',help='Désactiver les couleurs du terminal')
     ap.add_argument('--non-interactive',action='store_true',help='Exécution sans interaction utilisateur')
+    ap.add_argument('--compare',nargs=2,metavar=('FICHIER_A','FICHIER_B'),help='Comparer deux masters en lecture seule')
     args=ap.parse_args(); ui=MFTHConsole(disabled=args.no_color); mkdirs(); require_tools()
     ui.banner()
     if args.check: say('MFTH Audio Engine : dépendances, clé et dossiers vérifiés.'); return
+    if args.compare:
+        result=compare_masters(*args.compare)
+        print_comparison(result)
+        return
     with LOCK.open('a+') as lock:
         try: fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
         except BlockingIOError: raise RuntimeError('Une autre instance MFTH est déjà active.')
