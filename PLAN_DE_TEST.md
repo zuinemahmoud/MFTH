@@ -13,3 +13,12 @@ Avant de valider une version :
 - Vérifier l'empreinte audio.
 - Vérifier la pochette.
 - Confirmer que le registre indique le véritable résultat.
+
+## Vérifications complémentaires
+
+- Vérifier que les entrées SINGLES à la racine sont détectées.
+- Vérifier que les albums et leurs pistes sont détectés.
+- Vérifier qu'une erreur précoce ne masque pas l'erreur d'origine.
+- Vérifier qu'un échec de traitement n'est jamais annoncé comme réussi.
+- Vérifier que les fichiers originaux et les anciens masters restent intacts.
+
