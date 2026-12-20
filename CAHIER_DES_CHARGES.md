@@ -136,3 +136,45 @@ Ordre des priorités :
 MFTH Studio — Made in Morocco
 
 MUSIC FROM THE HEART
+
+12. Rapports de traitement
+
+Les rapports doivent indiquer :
+- L'état réel du traitement.
+- Le morceau en cours de traitement.
+- L'état des vérifications audio.
+- L'état des métadonnées et des pochettes.
+- Les erreurs rencontrées et les consignes de récupération.
+
+Les rapports doivent être enregistrés dans la zone visible des résultats et registres MFTH.
+
+La sortie du terminal doit rester lisible. Éviter les rapports inutiles ou les duplications.
+
+13. Fiabilité et accessibilité
+
+- Implémentation légère, adaptée à Android et Termux.
+- Aucune connexion réseau obligatoire pour le mastering local.
+- Compatibilité avec les terminaux avec ou sans couleurs.
+- Gestion sûre du redimensionnement du terminal, des interruptions et des erreurs.
+- Aucune animation ne doit perturber les journaux ou corrompre les sorties.
+- Les demandes interactives doivent présenter des valeurs par défaut claires.
+- Prévoir un mode non interactif pour l'automatisation future.
+- Ne jamais annoncer une réussite sans vérification de l'opération concernée.
+
+14. Intégration de l'interface CLI
+
+L'interface CLI doit afficher les états réels du moteur audio et des modules de contrôle qualité.
+
+Elle doit expliquer clairement :
+- Ce que MFTH Studio est en train de faire.
+- Quel morceau est en cours de traitement.
+- La signification de chaque étape.
+- Si une opération a réellement réussi.
+- Où se trouvent les résultats.
+
+L'interface ne doit pas modifier le comportement du traitement audio ni la qualité du mastering.
+
+Le code de l'interface doit être modulaire et séparé de la logique DSP et du mastering.
+
+Tester l'interface indépendamment et effectuer des tests de non-régression sur le moteur stable existant.
+
