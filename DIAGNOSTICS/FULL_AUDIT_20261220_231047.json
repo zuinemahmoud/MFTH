@@ -1,0 +1,148 @@
+{
+  "project": "MFTH Audio Engine",
+  "date_utc": "2026-12-20T23:10:47.255212+00:00",
+  "branch": "main",
+  "commit_audité": "deb80503ace850e876f8b70b9715c381c8467b8f",
+  "result": "PASS",
+  "tests_total": 17,
+  "tests_ok": 17,
+  "tests_failed": 0,
+  "tests": [
+    {
+      "test": "Dépendances et clé MFTH",
+      "status": "OK"
+    },
+    {
+      "test": "Compilation moteur et interface",
+      "status": "OK"
+    },
+    {
+      "test": "CLI --help",
+      "status": "OK"
+    },
+    {
+      "test": "Interface NO_COLOR et --no-color",
+      "status": "OK"
+    },
+    {
+      "test": "Protection de la chaîne DSP",
+      "status": "OK"
+    },
+    {
+      "test": "Présence des masters et registres protégés",
+      "status": "OK"
+    },
+    {
+      "test": "Génération des fichiers synthétiques",
+      "status": "OK"
+    },
+    {
+      "test": "Contrôle intégrité audio",
+      "status": "OK"
+    },
+    {
+      "test": "Mesures LUFS, True Peak et LRA",
+      "status": "OK"
+    },
+    {
+      "test": "Conformité FLAC 24/48 stéréo",
+      "status": "OK"
+    },
+    {
+      "test": "Rejet des fichiers corrompus",
+      "status": "OK"
+    },
+    {
+      "test": "Watermark et métadonnées MFTH",
+      "status": "OK"
+    },
+    {
+      "test": "Chromaprint local",
+      "status": "OK"
+    },
+    {
+      "test": "Comparaison en lecture seule et rapport JSON",
+      "status": "OK"
+    },
+    {
+      "test": "Sélection sûre des pochettes",
+      "status": "OK"
+    },
+    {
+      "test": "Détection des doublons",
+      "status": "OK"
+    },
+    {
+      "test": "Intégrité des données de production",
+      "status": "OK"
+    }
+  ],
+  "details": {
+    "Dépendances et clé MFTH": {
+      "outils": "présents",
+      "mutagen": "1.48.1",
+      "cle": "accessible, contenu non lu"
+    },
+    "Compilation moteur et interface": "Compilation réussie",
+    "CLI --help": "CLI --help valide",
+    "Interface NO_COLOR et --no-color": "Désactivation des couleurs confirmée",
+    "Protection de la chaîne DSP": "Chaîne DSP de référence intacte",
+    "Présence des masters et registres protégés": {
+      "fichiers_protégés": 5
+    },
+    "Génération des fichiers synthétiques": "Deux fichiers de test créés dans le dossier temporaire",
+    "Contrôle intégrité audio": "Décodage valide",
+    "Mesures LUFS, True Peak et LRA": {
+      "integrated_lufs": -32.69,
+      "true_peak_dbtp": -22.2,
+      "lra": 0.1
+    },
+    "Conformité FLAC 24/48 stéréo": {
+      "codec": "flac",
+      "sample_rate": 48000,
+      "channels": 2,
+      "bits": 24,
+      "duration": 15.0
+    },
+    "Rejet des fichiers corrompus": "Fichier corrompu rejeté",
+    "Watermark et métadonnées MFTH": {
+      "watermark": "vérifié",
+      "tags_vérifiés": 10
+    },
+    "Chromaprint local": {
+      "empreinte_locale": "valide",
+      "durée": 15.0
+    },
+    "Comparaison en lecture seule et rapport JSON": {
+      "rapport": "créé dans espace temporaire",
+      "sha256_a": "860497b8e4a6220887184c843d46927b195be8813f07e11d038d672a5a4ace8f",
+      "sha256_b": "8dcf01486ca373f6e9c44f26531d1fbdfc8e1068a564422387ec462a312ce46f"
+    },
+    "Sélection sûre des pochettes": "Correspondance exacte et ambiguïté contrôlées",
+    "Détection des doublons": "Doublon détecté sans créer d'identifiant"
+  },
+  "protected_files_sha256_before": {
+    "/storage/emulated/0/MFTH/SORTIE/MASTERS/MFTH-0116_What Goes Around.flac": "98665971868aabfe8fd925b45f73611eacb747a1958a6c6a9283cebe7ec8ba68",
+    "/storage/emulated/0/MFTH/SORTIE/MASTERS/MFTH-0118_Speed love - MFTH - AXMANN.flac": "6fbb0dc57ab70b6318fdd6929d0cb3ba694235b1016e42c1e6b7ae655e6a313a",
+    "/data/data/com.termux/files/home/MFTH_SYSTEM/REGISTRY.tsv": "80ccde2d3494b80946ffba1d31aa7769638aefc50171be0ed2998fcc3bd6b145",
+    "/data/data/com.termux/files/home/MFTH_SYSTEM/FAILED_REGISTRY.tsv": "fa69ec8856d8548b0b8759b6c8c7f9d89e018a4a9662b61b1f9ec69bcb0d898d",
+    "/data/data/com.termux/files/home/MFTH_SYSTEM/LAST_ID": "85daaf6f7055cd5736287faed9603d712920092c4f8fd0097ec3b650bf27530e"
+  },
+  "protected_files_sha256_after": {
+    "/storage/emulated/0/MFTH/SORTIE/MASTERS/MFTH-0116_What Goes Around.flac": "98665971868aabfe8fd925b45f73611eacb747a1958a6c6a9283cebe7ec8ba68",
+    "/storage/emulated/0/MFTH/SORTIE/MASTERS/MFTH-0118_Speed love - MFTH - AXMANN.flac": "6fbb0dc57ab70b6318fdd6929d0cb3ba694235b1016e42c1e6b7ae655e6a313a",
+    "/data/data/com.termux/files/home/MFTH_SYSTEM/REGISTRY.tsv": "80ccde2d3494b80946ffba1d31aa7769638aefc50171be0ed2998fcc3bd6b145",
+    "/data/data/com.termux/files/home/MFTH_SYSTEM/FAILED_REGISTRY.tsv": "fa69ec8856d8548b0b8759b6c8c7f9d89e018a4a9662b61b1f9ec69bcb0d898d",
+    "/data/data/com.termux/files/home/MFTH_SYSTEM/LAST_ID": "85daaf6f7055cd5736287faed9603d712920092c4f8fd0097ec3b650bf27530e"
+  },
+  "production_audio_processed": false,
+  "production_ids_created": false,
+  "production_registries_modified": false,
+  "dsp_modified": false,
+  "secret_material_recorded": false,
+  "notes": [
+    "Tous les essais audio ont utilisé des fichiers synthétiques temporaires.",
+    "Aucun mastering réel n'a été exécuté.",
+    "Aucun correctif DSP automatique n'a été appliqué."
+  ]
+}
