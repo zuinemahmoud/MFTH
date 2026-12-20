@@ -151,7 +151,7 @@ def process(source, album='', track=1):
         run(['ffmpeg','-y','-v','error','-i',source,'-map','0:a:0','-vn','-ac','2','-ar','48000','-c:a','pcm_s24le',wav])
         say('2/6 — Traitement et normalisation')
         # Conservative mastering chain; no optional dependency can block the core path.
-        run(['ffmpeg','-y','-v','error','-i',wav,'-af','highpass=f=24, acompressor=threshold=0.85:ratio=1.15:attack=25:release=180, loudnorm=I=-13:TP=-1.15:LRA=11:linear=true,aresample=48000:resampler=soxr','-ar','48000','-ac','2','-c:a','pcm_s24le',mastered])
+        run(['ffmpeg','-y','-v','error','-i',wav,'-af','highpass=f=24,acompressor=threshold=0.85:ratio=1.15:attack=25:release=180, loudnorm=I=-13:TP=-1.15:LRA=11:linear=true,aresample=48000:resampler=soxr','-ar','48000','-ac','2','-c:a','pcm_s24le',mastered])
         say('3/6 — Création du master FLAC et watermark')
         wm=add_and_verify_watermark(mastered,out,mid)
         say('4/6 — Métadonnées et pochette')
