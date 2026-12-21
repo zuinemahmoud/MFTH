@@ -493,3 +493,11 @@ Aucun morceau réel ne doit être retraité pour tester une fonction de comparai
 - Les tags étrangers à MFTH ne sont pas recopiés dans le master.
 - Les champs MFTH canoniques restent contrôlés par le moteur.
 - La politique est vérifiée sur des FLAC temporaires ; aucun fichier audio utilisateur n'est utilisé.
+
+
+## 49. Assainissement des messages d'erreur
+- Masquer les tokens, clés, mots de passe et identifiants intégrés aux URL avant affichage ou journalisation.
+- Masquer les chemins locaux privés dans les messages d'erreur et le registre FAILED.
+- Conserver le contexte technique utile au diagnostic.
+- Ne jamais afficher ni journaliser le contenu de la clé watermark.
+- Vérifier ces règles par tests automatisés synthétiques.

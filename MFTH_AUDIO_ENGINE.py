@@ -31,6 +31,24 @@ TARGET_LUFS = -13.0
 TARGET_TP = -1.0
 TOLERANCE = 0.3
 
+def sanitize_error(error):
+    """Masque les secrets et chemins locaux avant affichage ou journalisation."""
+    message = str(error)
+    for private_path in (str(KEY), str(SYSTEM), str(ROOT), str(HOME)):
+        if private_path and private_path != "/":
+            message = message.replace(private_path, "<chemin_prive>")
+    patterns = [
+        (r"(?i)\bBearer\s+\S+", "Bearer <masqué>"),
+        (r"(?i)\b(?:gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9_-]{16,})\b", "<secret_masque>"),
+        (r"(?i)(https?://)[^/@\s:]+:[^/@\s]+@", r"\1<identifiants_masques>@"),
+        (r"(?i)\b(token|secret|password|api[_-]?key)\s*[:=]\s*[\"']?[^,\s;]+", r"\1=<masqué>"),
+        (r"(?<![\w])/(?:home|storage/emulated/0|data/data/com\.termux/files/home)/[^\s,;]+", "<chemin_local>"),
+    ]
+    for pattern, replacement in patterns:
+        message = re.sub(pattern, replacement, message)
+    return message[:1500]
+
+
 def say(s): print(s, flush=True)
 def run(cmd, capture=False, check=True):
     p = subprocess.run([str(x) for x in cmd], stdout=subprocess.PIPE if capture else subprocess.DEVNULL,
@@ -711,7 +729,7 @@ def process(source, album='', track=1, ui=None):
     except Exception as exc:
         for item in reversed(published):
             item.unlink(missing_ok=True)
-        append_row(FAILED,[mid or 'UNASSIGNED',title,album,track,'FAILED',str(source),str(exc)[:500],datetime.now(timezone.utc).isoformat()])
+        append_row(FAILED,[mid or 'UNASSIGNED',title,album,track,'FAILED',str(source),sanitize_error(exc)[:500],datetime.now(timezone.utc).isoformat()])
         raise
 
     finally:
@@ -802,7 +820,7 @@ def main():
                     success_count += 1
                 except Exception as e:
                     failure_count += 1
-                    ui.failure(src.name,str(e))
+                    ui.failure(src.name,sanitize_error(e))
             ui.summary(len(items), success_count, failure_count)
             if failure_count:
                 raise SystemExit(2)
@@ -812,5 +830,5 @@ if __name__=='__main__':
     try: main()
     except Exception as exc:
         console = MFTHConsole()
-        print(console.paint(console.RED, f'ARRÊT DE SÉCURITÉ : {exc}'), flush=True)
+        print(console.paint(console.RED, f'ARRÊT DE SÉCURITÉ : {sanitize_error(exc)}'), flush=True)
         sys.exit(1)

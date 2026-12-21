@@ -145,3 +145,11 @@ Avant de valider une version :
 - Vérifier la suppression des tags étrangers.
 - Vérifier que MFTH_ID est remplacé par le nouvel ID fourni.
 - Vérifier que le SHA-256 de la source originale ne change pas.
+
+
+## Tests d'assainissement des erreurs
+- Vérifier le masquage des Bearer tokens et tokens GitHub.
+- Vérifier le masquage des mots de passe et clés API.
+- Vérifier le masquage des chemins privés et de la clé watermark.
+- Vérifier que le contexte technique utile reste lisible.
+- Vérifier que les erreurs affichées et inscrites dans FAILED passent par l'assainissement.

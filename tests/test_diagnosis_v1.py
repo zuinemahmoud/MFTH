@@ -191,3 +191,35 @@ class MetadataPolicyTests(unittest.TestCase):
             self.assertIsNone(result.get("COMMENT_AI"))
             self.assertEqual(result.get("MFTH_ID"), ["MFTH-TEST-0001"])
             self.assertEqual(engine.sha256_file(source), original_hash)
+
+
+class ErrorSanitizationTests(unittest.TestCase):
+
+    def test_masks_bearer_and_github_tokens(self):
+        message = engine.sanitize_error(
+            "Bearer abcdef123456 ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ123456"
+        )
+        self.assertNotIn("abcdef123456", message)
+        self.assertNotIn("ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ123456", message)
+        self.assertIn("<masqué>", message)
+        self.assertIn("<secret_masque>", message)
+
+    def test_masks_password_and_api_key_assignments(self):
+        message = engine.sanitize_error(
+            "password=supersecret api_key:verysecret"
+        )
+        self.assertNotIn("supersecret", message)
+        self.assertNotIn("verysecret", message)
+
+    def test_masks_private_paths(self):
+        message = engine.sanitize_error(
+            f"Erreur dans {engine.ROOT}/SORTIE/TEMP et {engine.KEY}"
+        )
+        self.assertNotIn(str(engine.ROOT), message)
+        self.assertNotIn(str(engine.KEY), message)
+        self.assertIn("<chemin_prive>", message)
+
+    def test_preserves_useful_error_context(self):
+        message = engine.sanitize_error("FFmpeg: invalid audio stream")
+        self.assertIn("FFmpeg", message)
+        self.assertIn("invalid audio stream", message)
