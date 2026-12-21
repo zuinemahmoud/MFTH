@@ -122,3 +122,17 @@ Avant de valider une version :
 - processing_decision vaut NO_AUTOMATIC_PROCESSING.
 - Chaîne DSP inchangée et sources audio intactes.
 - Tests uniquement sur données ou fichiers synthétiques temporaires.
+
+
+## Batterie automatisée — diagnostic V1
+- Tests unitaires du clipping, de la corrélation, du facteur de crête, du LRA et du True Peak.
+- Vérification des valeurs absentes, NaN et infinies.
+- Vérification du statut NO_AUTOMATIC_PROCESSING.
+- Vérification de l'ordre diagnostic avant attribution d'ID.
+- Vérification stricte de la chaîne DSP de référence.
+- Génération temporaire d'un signal stéréo à plusieurs bandes.
+- Vérification des mesures RMS, crête et bandes spectrales.
+- Génération temporaire d'un signal stéréo en opposition de phase.
+- Vérification de la corrélation négative.
+- Vérification SHA-256 du signal synthétique avant et après analyse.
+- Aucun master réel ni registre utilisateur utilisé.

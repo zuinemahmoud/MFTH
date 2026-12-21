@@ -473,3 +473,15 @@ Aucun morceau réel ne doit être retraité pour tester une fonction de comparai
 - Le diagnostic ne modifie ni l'audio source ni la chaîne DSP de référence.
 - La décision de traitement est explicitement NO_AUTOMATIC_PROCESSING.
 - Les futures corrections adaptatives devront être testées séparément avant activation.
+
+
+## 47. Tests automatisés du diagnostic V1
+- Les tests unitaires couvrent écrêtage, corrélation négative, facteur de crête, LRA, True Peak et mesures absentes.
+- Les valeurs NaN et infinies sont rejetées comme mesures invalides.
+- Des signaux synthétiques temporaires vérifient les mesures RMS, crête et bandes spectrales.
+- Un signal stéréo en opposition de phase vérifie la détection de corrélation négative.
+- Les tests vérifient que le diagnostic précède l'attribution d'un identifiant.
+- La chaîne DSP de référence est contrôlée contre toute modification involontaire.
+- Les tests audio s'exécutent dans des répertoires temporaires et vérifient l'empreinte du fichier synthétique.
+- Aucun morceau réel, master, registre ou identifiant utilisateur n'est utilisé.
+- Aucun mastering ni traitement correctif automatique n'est exécuté.
