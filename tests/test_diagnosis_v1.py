@@ -144,3 +144,50 @@ class SyntheticAudioTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
+
+
+@unittest.skipUnless(shutil.which("ffmpeg"), "FFmpeg absent")
+class MetadataPolicyTests(unittest.TestCase):
+
+    def test_custom_mfth_tags_survive_and_foreign_tags_are_removed(self):
+        try:
+            from mutagen.flac import FLAC
+        except ImportError:
+            self.skipTest("Mutagen absent")
+
+        with tempfile.TemporaryDirectory(prefix="mfth_metadata_test_") as folder:
+            root = Path(folder)
+            source = root / "original.wav"
+            master = root / "temporary_master.flac"
+
+            subprocess.run([
+                "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
+                "-f", "lavfi", "-i", "sine=frequency=440:duration=2",
+                "-c:a", "pcm_s24le", str(source)
+            ], check=True, capture_output=True)
+
+            subprocess.run([
+                "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
+                "-i", str(source), "-c:a", "flac", str(master)
+            ], check=True, capture_output=True)
+
+            original_hash = engine.sha256_file(source)
+
+            audio = FLAC(master)
+            audio["AI_PROMPT"] = ["foreign metadata"]
+            audio["COMMENT_AI"] = ["foreign comment"]
+            audio["MFTH_CUSTOM_NOTE"] = ["keep-this-value"]
+            audio.save()
+
+            engine.tag_master(
+                master, "Test Track", "Test Album", 1,
+                "MFTH-TEST-0001", None
+            )
+
+            result = FLAC(master)
+            self.assertEqual(result.get("MFTH_CUSTOM_NOTE"),
+                             ["keep-this-value"])
+            self.assertIsNone(result.get("AI_PROMPT"))
+            self.assertIsNone(result.get("COMMENT_AI"))
+            self.assertEqual(result.get("MFTH_ID"), ["MFTH-TEST-0001"])
+            self.assertEqual(engine.sha256_file(source), original_hash)

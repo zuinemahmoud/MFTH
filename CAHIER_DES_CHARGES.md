@@ -485,3 +485,11 @@ Aucun morceau réel ne doit être retraité pour tester une fonction de comparai
 - Les tests audio s'exécutent dans des répertoires temporaires et vérifient l'empreinte du fichier synthétique.
 - Aucun morceau réel, master, registre ou identifiant utilisateur n'est utilisé.
 - Aucun mastering ni traitement correctif automatique n'est exécuté.
+
+
+## 48. Conservation des extensions MFTH
+- Les tags personnalisés dont le nom commence par MFTH_ sont conservés lors de l'écriture des métadonnées du master.
+- MFTH_ID reste une exception : chaque nouveau master reçoit un identifiant unique, jamais repris d'un ancien fichier.
+- Les tags étrangers à MFTH ne sont pas recopiés dans le master.
+- Les champs MFTH canoniques restent contrôlés par le moteur.
+- La politique est vérifiée sur des FLAC temporaires ; aucun fichier audio utilisateur n'est utilisé.

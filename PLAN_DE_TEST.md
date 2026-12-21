@@ -136,3 +136,12 @@ Avant de valider une version :
 - Vérification de la corrélation négative.
 - Vérification SHA-256 du signal synthétique avant et après analyse.
 - Aucun master réel ni registre utilisateur utilisé.
+
+
+## Politique de conservation des métadonnées MFTH
+- Générer un WAV et un FLAC temporaires.
+- Ajouter des tags étrangers et une extension MFTH personnalisée.
+- Vérifier la conservation de l'extension MFTH personnalisée.
+- Vérifier la suppression des tags étrangers.
+- Vérifier que MFTH_ID est remplacé par le nouvel ID fourni.
+- Vérifier que le SHA-256 de la source originale ne change pas.

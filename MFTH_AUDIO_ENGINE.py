@@ -410,11 +410,19 @@ def add_and_verify_watermark(wav, flac, mid, gain_db=0.0):
 def tag_master(path,title,album,track,mid,cover):
     from mutagen.flac import FLAC, Picture
     audio=FLAC(path)
+    # Préserver les extensions MFTH personnalisées, sans réutiliser un ancien ID.
+    preserved_mfth = {
+        key.upper(): list(values)
+        for key, values in audio.items()
+        if key.upper().startswith("MFTH_") and key.upper() != "MFTH_ID"
+    }
     tags={'TITLE':title,'ARTIST':ARTIST,'ALBUMARTIST':ALBUM_ARTIST,'ALBUM':album,'PUBLISHER':'MFTH','GENRE':'Electronic','TRACKNUMBER':str(track),'COMMENT':SIGNATURE,'MFTH_ID':mid,'COPYRIGHT':'MFTH Studio'}
     tags['LABEL']='MFTH Studio'
     tags['PUBLISHER']='MFTH Studio'
     audio.clear()
     for k,v in tags.items(): audio[k]=v
+    for key, values in preserved_mfth.items():
+        audio[key] = values
     audio.clear_pictures()
     if cover:
         pic=Picture(); pic.type=3; pic.mime={'.jpg':'image/jpeg','.jpeg':'image/jpeg','.png':'image/png','.webp':'image/webp'}[cover.suffix.lower()]; pic.desc='MFTH Artwork'; pic.data=cover.read_bytes(); audio.add_picture(pic)
