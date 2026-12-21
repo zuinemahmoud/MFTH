@@ -279,6 +279,115 @@ def signal_analysis(path, channels):
             warnings.append("Bande spectrale non mesurée : " + label)
     return result
 
+def diagnose_signal(signal, loudness_data=None):
+    """Diagnostic prudent des mesures audio ; aucune correction sonore."""
+    observations, warnings, recommendations = [], [], []
+    signal = signal if isinstance(signal, dict) else {}
+
+    clipped = signal.get("clipped_samples")
+    if isinstance(clipped, (int, float)) and clipped > 0:
+        warnings.append({
+            "code": "CLIPPED_SAMPLES_DETECTED",
+            "severity": "warning",
+            "evidence": {"clipped_samples": int(clipped)},
+            "meaning": "Échantillons écrêtés détectés par la mesure.",
+            "recommendation": "Écoute ciblée et vérification de la source."
+        })
+    elif clipped == 0:
+        observations.append({
+            "code": "NO_SAMPLE_CLIPPING_REPORTED",
+            "severity": "info",
+            "meaning": "Aucun échantillon écrêté signalé."
+        })
+    else:
+        observations.append({
+            "code": "CLIPPING_NOT_MEASURED",
+            "severity": "unknown",
+            "meaning": "Mesure de l'écrêtage indisponible."
+        })
+
+    crest = _metric_number(signal.get("crest_factor_db"))
+    if crest is not None and crest < 6:
+        observations.append({
+            "code": "LOW_CREST_FACTOR", "severity": "info",
+            "evidence": {"crest_factor_db": crest},
+            "meaning": "Signal dense ; cela ne prouve pas un défaut."
+        })
+    elif crest is not None and crest > 20:
+        observations.append({
+            "code": "HIGH_CREST_FACTOR", "severity": "info",
+            "evidence": {"crest_factor_db": crest},
+            "meaning": "Écart crête/RMS important ; écouter les transitoires."
+        })
+
+    correlation = _metric_number(signal.get("stereo_correlation"))
+    if correlation is not None and correlation < 0:
+        warnings.append({
+            "code": "NEGATIVE_STEREO_CORRELATION",
+            "severity": "warning",
+            "evidence": {"stereo_correlation": correlation},
+            "meaning": "Risque possible de compatibilité mono.",
+            "recommendation": "Contrôler le repli mono et écouter les passages concernés."
+        })
+
+    bands = signal.get("spectral_bands_rms_dbfs") or {}
+    band_values = {
+        key: _metric_number(bands.get(key))
+        for key in (
+            "low_20_250_hz",
+            "mid_250_4000_hz",
+            "high_4000_20000_hz"
+        )
+    }
+    observations.append({
+        "code": "SPECTRAL_BAND_LEVELS",
+        "severity": "info" if all(v is not None for v in band_values.values()) else "unknown",
+        "evidence": band_values,
+        "meaning": "Mesures RMS par bandes larges ; elles ne suffisent pas à juger la balance tonale."
+    })
+
+    if loudness_data:
+        lra = _metric_number(loudness_data.get("lra"))
+        peak = _metric_number(loudness_data.get("true_peak_dbtp"))
+        if lra is not None and lra < 4:
+            observations.append({
+                "code": "LOW_LRA_INFORMATIONAL",
+                "severity": "info",
+                "evidence": {"lra_lu": lra},
+                "meaning": "LRA faible ; indicateur descriptif, jamais un rejet automatique."
+            })
+        if peak is not None and peak > -1.0:
+            warnings.append({
+                "code": "SOURCE_TRUE_PEAK_ABOVE_MINUS_1",
+                "severity": "warning",
+                "evidence": {"true_peak_dbtp": peak},
+                "meaning": "True Peak source supérieur à -1 dBTP.",
+                "recommendation": "Vérifier la marge et contrôler le fichier final."
+            })
+
+    if warnings:
+        recommendations.append(
+            "Écouter les zones signalées et confirmer les mesures avant intervention."
+        )
+    recommendations.append(
+        "Aucune correction EQ, dynamique, saturation ou stéréo n'est appliquée."
+    )
+
+    return {
+        "version": 1,
+        "status": "review_recommended" if warnings else "measured_no_critical_warning",
+        "observations": observations,
+        "warnings": warnings,
+        "recommendations": recommendations,
+        "processing_decision": "NO_AUTOMATIC_PROCESSING",
+        "limitations": [
+            "Les mesures ne remplacent pas l'écoute critique.",
+            "Les bandes larges ne constituent pas une référence de balance tonale.",
+            "Le diagnostic ne juge pas la qualité artistique."
+        ]
+    }
+
+
 def watermark_message(mid): return hashlib.sha256(f'{mid}|{ARTIST}|{SIGNATURE}'.encode()).hexdigest()[:32]
 def add_and_verify_watermark(wav, flac, mid, gain_db=0.0):
     msg=watermark_message(mid); pre=wav.with_name('watermark_input.wav')
@@ -430,6 +539,9 @@ def process(source, album='', track=1, ui=None):
         original = probe(source)
         original_tags = source_tags(source)
         source_digest = sha256_file(source)
+        source_loudness = loudness(source)
+        source_signal = signal_analysis(source, original["channels"])
+        source_diagnosis = diagnose_signal(source_signal, source_loudness)
         duplicate = find_duplicate_source(source, source_digest)
         if duplicate:
             raise RuntimeError(
@@ -545,6 +657,9 @@ def process(source, album='', track=1, ui=None):
             'id':mid,'artist':ARTIST,'title':title,'album':album,
             'source':str(source),'source_sha256':source_digest,'source_info':original,
             'source_tags':original_tags,
+            'source_loudness':source_loudness,
+            'source_signal_analysis':source_signal,
+            'source_diagnosis':source_diagnosis,
             'metadata_audit':{
                 'source_fields_read':len(original_tags),
                 'master_policy':'Liste blanche MFTH ; les tags source ne sont pas copiés automatiquement.',

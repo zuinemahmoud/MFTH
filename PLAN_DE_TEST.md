@@ -110,3 +110,15 @@ Avant de valider une version :
 - Vérifier que les SHA-256 des masters, registres et identifiants protégés restent inchangés.
 - Vérifier que les tests n'exécutent aucun mastering sur des morceaux réels.
 - Ne pas tester ni modifier automatiquement la politique COPYRIGHT tant que le fondateur ne l'a pas confirmée.
+
+## Tests — diagnostic audio source v1
+- Diagnostic effectué avant attribution d'ID et avant traitement DSP.
+- Rapport contenant loudness source, analyse du signal et diagnostic versionné.
+- Écrêtage : avertissement mesuré, sans réparation automatique.
+- Corrélation négative : avertissement de contrôle mono, sans correction.
+- Facteur de crête et LRA faibles : observations informatives seulement.
+- Bandes spectrales : données descriptives, sans verdict tonal automatique.
+- Mesures absentes : statut inconnu, aucune valeur fabriquée.
+- processing_decision vaut NO_AUTOMATIC_PROCESSING.
+- Chaîne DSP inchangée et sources audio intactes.
+- Tests uniquement sur données ou fichiers synthétiques temporaires.

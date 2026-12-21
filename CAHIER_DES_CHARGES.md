@@ -461,3 +461,15 @@ Aucun morceau réel ne doit être retraité pour tester une fonction de comparai
 - En attendant la décision explicite du fondateur, aucune nouvelle règle automatique de remplacement ou de préservation du champ COPYRIGHT ne doit être implémentée.
 - LABEL, PUBLISHER et COMMENT peuvent identifier MFTH Studio selon les règles existantes.
 - La politique définitive de COPYRIGHT doit être confirmée avant toute modification du code de fusion des tags.
+
+## 46. Diagnostic audio source — version 1
+- Mesurer le loudness source et les caractéristiques du signal avant attribution d'un ID et traitement DSP.
+- Ajouter au rapport un diagnostic structuré, versionné, avec observations, avertissements et limites.
+- Chaque avertissement doit citer sa mesure et proposer une vérification à l'écoute.
+- Un facteur de crête ou une LRA faible ne prouve pas un défaut.
+- Une corrélation stéréo négative demande un contrôle mono, sans correction automatique.
+- Les bandes spectrales larges sont descriptives et ne suffisent pas à juger la tonalité.
+- Une mesure indisponible reste non mesurée ; aucune valeur ne doit être inventée.
+- Le diagnostic ne modifie ni l'audio source ni la chaîne DSP de référence.
+- La décision de traitement est explicitement NO_AUTOMATIC_PROCESSING.
+- Les futures corrections adaptatives devront être testées séparément avant activation.
